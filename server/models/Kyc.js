@@ -48,7 +48,7 @@ const kycSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["pending", "approved", "verified", "rejected"],
+      enum: ["pending", "verified", "rejected"],
       default: "pending",
       index: true,
     },

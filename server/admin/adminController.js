@@ -17,7 +17,7 @@ const getDashboard = async (req, res) => {
       User.countDocuments({ role: "user" }),
       Booking.countDocuments(),
       KYC.countDocuments({ status: "pending" }),
-      KYC.countDocuments({ status: { $in: ["approved", "verified"] } }),
+      KYC.countDocuments({ status: "verified" }),
       KYC.countDocuments({ status: "rejected" }),
       Booking.find()
         .populate("user", "name email role")
@@ -222,7 +222,7 @@ const deleteUser = async (req, res) => {
 const getKYCRequests = async (req, res) => {
   try {
     const { status } = req.query;
-    const allowedStatuses = ["pending", "approved", "verified", "rejected"];
+    const allowedStatuses = ["pending", "verified", "rejected"];
 
     if (status && !allowedStatuses.includes(status)) {
       return res.status(400).json({
@@ -231,16 +231,16 @@ const getKYCRequests = async (req, res) => {
       });
     }
 
-    let filter = {};
+    const filter = {};
 
-    if (status === "approved") {
-      filter.status = { $in: ["approved", "verified"] };
-    } else if (status) {
+    if (status) {
       filter.status = status;
     }
 
     const requests = await KYC.find(filter)
-      .select("-drivingLicenseUrl -addressProofUrl -selfieUrl")
+      .select(
+        "name phone email address productId status rejectionReason createdAt reviewedAt drivingLicenseUrl addressProofUrl selfieUrl"
+      )
       .populate("user", "name email")
       .sort({ createdAt: -1 })
       .lean();
@@ -303,10 +303,10 @@ const reviewKYC = async (req, res) => {
 
     const { status, rejectionReason } = req.body;
 
-    if (!["approved", "rejected"].includes(status)) {
+    if (!["verified", "rejected"].includes(status)) {
       return res.status(400).json({
         success: false,
-        message: "Status must be approved or rejected",
+        message: "Status must be verified or rejected",
       });
     }
 
@@ -320,19 +320,15 @@ const reviewKYC = async (req, res) => {
       });
     }
 
-    const request = await KYC.findById(req.params.id);
+    const request = await KYC.findOne({
+      _id: req.params.id,
+      status: "pending",
+    });
 
     if (!request) {
       return res.status(404).json({
         success: false,
-        message: "KYC request not found",
-      });
-    }
-
-    if (request.status !== "pending") {
-      return res.status(409).json({
-        success: false,
-        message: "This KYC request has already been reviewed",
+        message: "Pending KYC request not found",
       });
     }
 
@@ -349,7 +345,10 @@ const reviewKYC = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: `KYC ${status} successfully`,
+      message:
+        status === "verified"
+          ? "KYC verified successfully"
+          : "KYC rejected successfully",
       request: {
         _id: request._id,
         status: request.status,

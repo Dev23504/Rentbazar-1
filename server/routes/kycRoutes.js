@@ -13,35 +13,32 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
-const storage = multer.memoryStorage();
-
-const fileFilter = (req, file, cb) => {
-  const allowedTypes = [
-    "image/jpeg",
-    "image/png",
-    "image/webp",
-    "application/pdf",
-  ];
-
-  if (allowedTypes.includes(file.mimetype)) {
-    cb(null, true);
-  } else {
-    cb(new Error("Only JPG, PNG, WEBP or PDF files are allowed."));
-  }
-};
-
 const upload = multer({
-  storage,
-  fileFilter,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "application/pdf",
+    ];
+
+    if (allowedTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error("Only JPG, PNG, WEBP or PDF files are allowed."));
+    }
+  },
 });
 
-const uploadToCloudinary = (buffer, filename, folder) =>
+const getUserId = (req) => req.user?._id || req.user?.id;
+
+const uploadToCloudinary = (file, folder) =>
   new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
       {
         folder: `rentbazar/kyc/${folder}`,
-        public_id: `${Date.now()}_${filename.replace(/\.[^/.]+$/, "")}`,
         resource_type: "auto",
       },
       (error, result) => {
@@ -50,10 +47,8 @@ const uploadToCloudinary = (buffer, filename, folder) =>
       }
     );
 
-    stream.end(buffer);
+    stream.end(file.buffer);
   });
-
-const getUserId = (req) => req.user?._id || req.user?.id;
 
 router.post(
   "/submit",
@@ -92,7 +87,7 @@ router.post(
       if (!/^[6-9]\d{9}$/.test(phone.trim())) {
         return res.status(400).json({
           success: false,
-          message: "Enter a valid 10-digit Indian mobile number.",
+          message: "Enter a valid Indian mobile number.",
         });
       }
 
@@ -105,45 +100,47 @@ router.post(
       ) {
         return res.status(400).json({
           success: false,
-          message: "Driving license, address proof and selfie are required.",
+          message: "All three documents are required.",
         });
       }
 
       const existingKyc = await Kyc.findOne({
         user: userId,
-        status: { $in: ["pending", "verified"] },
+        status: "pending",
       });
 
       if (existingKyc) {
         return res.status(409).json({
           success: false,
-          message:
-            existingKyc.status === "verified"
-              ? "Your KYC is already verified."
-              : "Your KYC is already pending review.",
+          message: "Your KYC is already pending review.",
           verificationId: existingKyc._id,
           status: existingKyc.status,
         });
       }
 
-      const [drivingLicenseUrl, addressProofUrl, selfieUrl] =
-        await Promise.all([
-          uploadToCloudinary(
-            files.drivingLicense[0].buffer,
-            files.drivingLicense[0].originalname,
-            "driving-license"
-          ),
-          uploadToCloudinary(
-            files.addressProof[0].buffer,
-            files.addressProof[0].originalname,
-            "address-proof"
-          ),
-          uploadToCloudinary(
-            files.selfie[0].buffer,
-            files.selfie[0].originalname,
-            "selfie"
-          ),
-        ]);
+      const verifiedKyc = await Kyc.findOne({
+        user: userId,
+        status: "verified",
+      });
+
+      if (verifiedKyc) {
+        return res.status(409).json({
+          success: false,
+          message: "Your KYC is already verified.",
+          verificationId: verifiedKyc._id,
+          status: verifiedKyc.status,
+        });
+      }
+
+      const [
+        drivingLicenseUrl,
+        addressProofUrl,
+        selfieUrl,
+      ] = await Promise.all([
+        uploadToCloudinary(files.drivingLicense[0], "driving-license"),
+        uploadToCloudinary(files.addressProof[0], "address-proof"),
+        uploadToCloudinary(files.selfie[0], "selfie"),
+      ]);
 
       const kyc = await Kyc.create({
         user: userId,
@@ -156,12 +153,11 @@ router.post(
         addressProofUrl,
         selfieUrl,
         status: "pending",
-        rejectionReason: "",
       });
 
       return res.status(201).json({
         success: true,
-        message: "KYC submitted successfully. Verification is pending.",
+        message: "KYC submitted successfully. Waiting for admin approval.",
         verificationId: kyc._id,
         status: kyc.status,
       });
@@ -170,7 +166,7 @@ router.post(
 
       return res.status(500).json({
         success: false,
-        message: "Unable to submit KYC.",
+        message: error.message || "Unable to submit KYC.",
       });
     }
   }
@@ -179,13 +175,6 @@ router.post(
 router.get("/status/:id", authMiddleware, async (req, res) => {
   try {
     const userId = getUserId(req);
-
-    if (!userId) {
-      return res.status(401).json({
-        success: false,
-        message: "User authentication required.",
-      });
-    }
 
     const kyc = await Kyc.findOne({
       _id: req.params.id,
