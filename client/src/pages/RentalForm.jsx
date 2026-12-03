@@ -99,6 +99,7 @@ const FileField = ({
   </label>
 );
 
+
 const LiveSelfie = ({ onCapture, captured, onRetake }) => {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
@@ -107,6 +108,7 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
   const [cameraOn, setCameraOn] = useState(false);
   const [camError, setCamError] = useState("");
   const [facingMode, setFacingMode] = useState("user");
+  const [starting, setStarting] = useState(false);
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -119,7 +121,7 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
 
   const startCamera = useCallback(async (mode = "user") => {
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCamError("Camera is not supported or the page is not using HTTPS.");
+      setCamError("Camera requires HTTPS or localhost. Please open the secure website.");
       return;
     }
 
@@ -129,42 +131,69 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
     }
 
     setCameraOn(false);
+    setStarting(true);
     setCamError("");
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: mode,
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-        },
-        audio: false,
-      });
+      let stream;
 
-      streamRef.current = stream;
-
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: mode },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          },
+          audio: false,
+        });
+      } catch (cameraError) {
+        if (
+          cameraError.name === "OverconstrainedError" ||
+          cameraError.name === "NotFoundError"
+        ) {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false,
+          });
+        } else {
+          throw cameraError;
+        }
       }
 
+      streamRef.current = stream;
       setCameraOn(true);
     } catch (err) {
-      if (err.name === "NotAllowedError") {
-        setCamError(
-          "Camera permission denied. Please allow camera access in browser settings."
-        );
+      if (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") {
+        setCamError("Camera permission denied. Please allow camera access in browser settings.");
       } else if (err.name === "NotFoundError") {
-        setCamError("No camera found on this device.");
+        setCamError("No camera found. Please connect or enable a camera.");
+      } else if (err.name === "NotReadableError") {
+        setCamError("Camera is being used by another application. Close other apps using the camera.");
       } else {
         setCamError("Could not start camera: " + err.message);
       }
+    } finally {
+      setStarting(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (cameraOn && videoRef.current && streamRef.current) {
+      const video = videoRef.current;
+      video.srcObject = streamRef.current;
+
+      video.play().catch((err) => {
+        console.error("Video playback error:", err);
+        setCamError("Camera preview could not start. Please try again.");
+      });
+    }
+  }, [cameraOn]);
 
   useEffect(() => {
     return () => {
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
       }
     };
   }, []);
@@ -173,14 +202,20 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
 
-    if (!video || !canvas || !video.videoWidth) return;
+    if (!video || !canvas || !video.videoWidth || !video.videoHeight) {
+      setCamError("Camera is not ready. Please wait and try again.");
+      return;
+    }
 
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
 
     const ctx = canvas.getContext("2d");
 
-    if (!ctx) return;
+    if (!ctx) {
+      setCamError("Could not capture selfie. Please try again.");
+      return;
+    }
 
     if (facingMode === "user") {
       ctx.translate(canvas.width, 0);
@@ -191,7 +226,10 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
 
     canvas.toBlob(
       (blob) => {
-        if (!blob) return;
+        if (!blob) {
+          setCamError("Selfie capture failed. Please try again.");
+          return;
+        }
 
         const file = new File([blob], "selfie.jpg", {
           type: "image/jpeg",
@@ -213,9 +251,7 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
   };
 
   const toggleCamera = () => {
-    const newMode =
-      facingMode === "user" ? "environment" : "user";
-
+    const newMode = facingMode === "user" ? "environment" : "user";
     setFacingMode(newMode);
     startCamera(newMode);
   };
@@ -229,12 +265,8 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
           </div>
 
           <div>
-            <p className="font-semibold text-slate-900">
-              Live Selfie
-            </p>
-            <p className="text-sm text-leaf-700">
-              Photo captured successfully
-            </p>
+            <p className="font-semibold text-slate-900">Live Selfie</p>
+            <p className="text-sm text-leaf-700">Photo captured successfully</p>
           </div>
         </div>
 
@@ -269,8 +301,7 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
             muted
             className="w-full max-h-72 object-cover"
             style={{
-              transform:
-                facingMode === "user" ? "scaleX(-1)" : "none",
+              transform: facingMode === "user" ? "scaleX(-1)" : "none",
             }}
           />
 
@@ -326,8 +357,9 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
 
       <button
         type="button"
+        disabled={starting}
         onClick={() => startCamera(facingMode)}
-        className="w-full rounded-2xl border-2 border-dashed border-slate-300 bg-white hover:border-leaf-600 p-6 transition-colors flex flex-col items-center gap-3"
+        className="w-full rounded-2xl border-2 border-dashed border-slate-300 bg-white hover:border-leaf-600 p-6 transition-colors flex flex-col items-center gap-3 disabled:opacity-60"
       >
         <div className="h-14 w-14 rounded-full bg-sage-100 text-leaf-600 flex items-center justify-center">
           <Camera size={28} />
@@ -335,7 +367,7 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
 
         <div className="text-center">
           <p className="font-semibold text-slate-900">
-            Take Live Selfie
+            {starting ? "Starting camera..." : "Take Live Selfie"}
           </p>
           <p className="text-sm text-slate-500 mt-1">
             Opens webcam / front camera in browser. No gallery upload allowed.
@@ -345,6 +377,7 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
     </div>
   );
 };
+
 
 const RentalForm = () => {
   const { id } = useParams();
