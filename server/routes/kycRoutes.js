@@ -53,6 +53,7 @@ const uploadToCloudinary = (file, folder) =>
 const checkExistingKyc = async (req, res, next) => {
   try {
     const userId = getUserId(req);
+    const productId = String(req.body.productId || "").trim();
 
     if (!userId) {
       return res.status(401).json({
@@ -61,8 +62,16 @@ const checkExistingKyc = async (req, res, next) => {
       });
     }
 
+    if (!productId) {
+      return res.status(400).json({
+        success: false,
+        message: "Product ID is required.",
+      });
+    }
+
     const existingKyc = await Kyc.findOne({
       user: userId,
+      productId,
       status: { $in: ["pending", "verified"] },
     }).sort({ createdAt: -1 });
 
@@ -71,8 +80,9 @@ const checkExistingKyc = async (req, res, next) => {
         return res.status(200).json({
           success: true,
           alreadyVerified: true,
-          message: "Your KYC is already verified. You can continue booking.",
+          message: "KYC already verified for this product.",
           verificationId: existingKyc._id,
+          productId,
           status: "verified",
         });
       }
@@ -80,8 +90,9 @@ const checkExistingKyc = async (req, res, next) => {
       return res.status(409).json({
         success: false,
         alreadyPending: true,
-        message: "Your KYC is already pending admin approval.",
+        message: "KYC for this product is already pending admin approval.",
         verificationId: existingKyc._id,
+        productId,
         status: "pending",
       });
     }
@@ -100,24 +111,24 @@ const checkExistingKyc = async (req, res, next) => {
 router.post(
   "/submit",
   authMiddleware,
-  checkExistingKyc,
   upload.fields([
     { name: "drivingLicense", maxCount: 1 },
     { name: "addressProof", maxCount: 1 },
     { name: "selfie", maxCount: 1 },
   ]),
+  checkExistingKyc,
   async (req, res) => {
     try {
       const userId = getUserId(req);
-
-      const { name, phone, email, address, productId } = req.body;
+      const { name, phone, email, address } = req.body;
+      const productId = String(req.body.productId || "").trim();
 
       if (
         !name?.trim() ||
         !phone?.trim() ||
         !email?.trim() ||
         !address?.trim() ||
-        !productId?.trim()
+        !productId
       ) {
         return res.status(400).json({
           success: false,
@@ -161,7 +172,7 @@ router.post(
         phone: phone.trim(),
         email: email.trim().toLowerCase(),
         address: address.trim(),
-        productId: productId.trim(),
+        productId,
         drivingLicenseUrl,
         addressProofUrl,
         selfieUrl,
@@ -172,7 +183,8 @@ router.post(
         success: true,
         message: "KYC submitted successfully. Waiting for admin approval.",
         verificationId: kyc._id,
-        status: kyc.status,
+        productId,
+        status: "pending",
       });
     } catch (error) {
       console.error("KYC submission error:", error);
@@ -196,28 +208,14 @@ router.get("/my-status", authMiddleware, async (req, res) => {
       });
     }
 
-    const requests = await Kyc.find({
-      user: userId,
-    })
-      .select(
-        "productId status rejectionReason createdAt reviewedAt"
-      )
+    const requests = await Kyc.find({ user: userId })
+      .select("productId status rejectionReason createdAt reviewedAt")
       .sort({ createdAt: -1 })
       .lean();
-
-    const verifiedKyc = requests.find(
-      (item) => item.status === "verified"
-    );
-
-    const pendingKyc = requests.find(
-      (item) => item.status === "pending"
-    );
 
     return res.status(200).json({
       success: true,
       requests,
-      currentKyc: verifiedKyc || pendingKyc || requests[0] || null,
-      isVerified: Boolean(verifiedKyc),
     });
   } catch (error) {
     console.error("MY KYC STATUS ERROR:", error);
@@ -236,7 +234,7 @@ router.get("/status/:id", authMiddleware, async (req, res) => {
     const kyc = await Kyc.findOne({
       _id: req.params.id,
       user: userId,
-    }).select("status rejectionReason createdAt reviewedAt");
+    }).select("productId status rejectionReason createdAt reviewedAt");
 
     if (!kyc) {
       return res.status(404).json({
@@ -248,6 +246,7 @@ router.get("/status/:id", authMiddleware, async (req, res) => {
     return res.json({
       success: true,
       verificationId: kyc._id,
+      productId: kyc.productId,
       status: kyc.status,
       rejectionReason: kyc.rejectionReason,
       submittedAt: kyc.createdAt,
