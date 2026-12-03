@@ -2,9 +2,10 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-const API =
-  (import.meta.env.VITE_API_URL ||
-    "https://rentbazar-backend-dev.onrender.com").replace(/\/$/, "");
+const API = (
+  import.meta.env.VITE_API_URL ||
+  "https://rentbazar-backend-dev.onrender.com"
+).replace(/\/$/, "");
 
 const MyBookings = () => {
   const [bookings, setBookings] = useState([]);
@@ -26,50 +27,39 @@ const MyBookings = () => {
 
       const headers = {
         Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
       };
 
       const [bookingResponse, kycResponse] = await Promise.all([
-        fetch(`${API}/api/bookings/my-bookings`, {
-          method: "GET",
-          headers,
-        }),
-        fetch(`${API}/api/kyc/my-status`, {
-          method: "GET",
-          headers,
-        }),
+        fetch(`${API}/api/bookings/my-bookings`, { headers }),
+        fetch(`${API}/api/kyc/my-status`, { headers }),
       ]);
 
       const bookingData = await bookingResponse.json();
 
       if (!bookingResponse.ok) {
-        setError(bookingData.message || "Failed to load bookings.");
-        return;
+        throw new Error(bookingData.message || "Failed to load bookings.");
       }
 
       setBookings(
-        Array.isArray(bookingData.bookings)
-          ? bookingData.bookings
-          : []
+        Array.isArray(bookingData.bookings) ? bookingData.bookings : []
       );
 
-      if (kycResponse.ok) {
-        const kycData = await kycResponse.json();
+      const kycData = await kycResponse.json();
 
-        setKycRequests(
-          Array.isArray(kycData.requests)
-            ? kycData.requests
-            : Array.isArray(kycData.kycRequests)
-            ? kycData.kycRequests
-            : []
-        );
-      } else {
-        setKycRequests([]);
-        console.error("KYC STATUS ERROR:", await kycResponse.text());
+      if (!kycResponse.ok) {
+        throw new Error(kycData.message || "Failed to load KYC details.");
       }
-    } catch (error) {
-      console.error("MY BOOKINGS ERROR:", error);
-      setError("Unable to connect to server.");
+
+      setKycRequests(
+        Array.isArray(kycData.requests)
+          ? kycData.requests
+          : Array.isArray(kycData.kycRequests)
+          ? kycData.kycRequests
+          : []
+      );
+    } catch (err) {
+      console.error("MY BOOKINGS ERROR:", err);
+      setError(err.message || "Unable to connect to server.");
     } finally {
       setLoading(false);
     }
@@ -101,13 +91,18 @@ const MyBookings = () => {
     });
   };
 
-  const getKycForBooking = (booking) => {
-    return kycRequests.find(
-      (kyc) =>
-        String(kyc.productId) === String(booking.productId) ||
-        String(kyc.productId) === String(booking.product?._id)
+  const getProductId = (booking) =>
+    String(
+      booking.productId ||
+      booking.product?._id ||
+      booking.product ||
+      ""
     );
-  };
+
+  const getBookingForKyc = (kyc) =>
+    bookings.find(
+      (booking) => getProductId(booking) === String(kyc.productId)
+    );
 
   const getKycBadge = (status) => {
     switch (status) {
@@ -116,10 +111,31 @@ const MyBookings = () => {
       case "rejected":
         return "bg-red-100 text-red-700";
       case "pending":
-        return "bg-yellow-100 text-yellow-700";
+        return "bg-yellow-100 text-yellow-800";
       default:
         return "bg-gray-100 text-gray-600";
     }
+  };
+
+  const getDocumentLink = (url, label) => {
+    if (!url) {
+      return (
+        <span className="text-gray-400 text-sm">
+          {label} not available
+        </span>
+      );
+    }
+
+    return (
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-blue-600 hover:underline text-sm font-semibold"
+      >
+        View {label}
+      </a>
+    );
   };
 
   if (loading) {
@@ -128,7 +144,7 @@ const MyBookings = () => {
         <div className="text-center">
           <div className="w-12 h-12 border-4 border-green-200 border-t-green-600 rounded-full animate-spin mx-auto" />
           <h2 className="text-xl font-semibold mt-4">
-            Loading bookings...
+            Loading your details...
           </h2>
         </div>
       </div>
@@ -144,8 +160,7 @@ const MyBookings = () => {
               My Bookings
             </h1>
             <p className="text-gray-500 mt-1">
-              {bookings.length} booking
-              {bookings.length !== 1 ? "s" : ""} found
+              View your bookings and KYC verification status
             </p>
           </div>
 
@@ -158,36 +173,176 @@ const MyBookings = () => {
         </div>
 
         {error && (
-          <div className="bg-red-50 border border-red-200 text-red-600 rounded-xl p-4 mb-6">
+          <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-4 mb-6">
             {error}
           </div>
         )}
 
-        {bookings.length === 0 ? (
-          <div className="bg-white rounded-xl shadow p-10 text-center">
-            <h2 className="text-xl font-semibold mb-3">
-              No Bookings Yet
-            </h2>
-            <p className="text-gray-500 mb-6">
-              You haven't booked anything yet.
-            </p>
-            <Link
-              to="/rentals"
-              className="inline-block bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg transition"
-            >
-              Browse Rentals
-            </Link>
-          </div>
-        ) : (
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {bookings.map((booking) => {
-              const kyc = getKycForBooking(booking);
-              const kycStatus = kyc?.status;
+        <section className="mb-10">
+          <h2 className="text-2xl font-bold text-gray-900 mb-5">
+            My KYC Requests ({kycRequests.length})
+          </h2>
 
-              return (
+          {kycRequests.length === 0 ? (
+            <div className="bg-white rounded-xl shadow p-8 text-center">
+              <h3 className="text-lg font-semibold text-gray-800">
+                No KYC requests found
+              </h3>
+              <p className="text-gray-500 mt-2">
+                Your submitted product verification requests will appear here.
+              </p>
+            </div>
+          ) : (
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {kycRequests.map((kyc) => {
+                const booking = getBookingForKyc(kyc);
+                const status = String(kyc.status || "").toLowerCase();
+                const alreadyPaid =
+                  booking?.paymentStatus?.toLowerCase() === "paid";
+
+                return (
+                  <div
+                    key={kyc._id}
+                    className="bg-white rounded-xl shadow-md p-5"
+                  >
+                    <div className="flex items-start justify-between gap-3 mb-4">
+                      <div>
+                        <h3 className="text-lg font-bold text-gray-900">
+                          {booking?.productName || `Product ID: ${kyc.productId}`}
+                        </h3>
+                        <p className="text-xs text-gray-400 mt-1">
+                          Submitted: {formatDateTime(kyc.createdAt)}
+                        </p>
+                      </div>
+
+                      <span
+                        className={`text-xs px-3 py-1 rounded-full font-bold capitalize whitespace-nowrap ${getKycBadge(status)}`}
+                      >
+                        {status || "Unknown"}
+                      </span>
+                    </div>
+
+                    <div className="space-y-2 text-sm text-gray-600">
+                      <p>
+                        <strong className="text-gray-800">Name:</strong>{" "}
+                        {kyc.name || "N/A"}
+                      </p>
+                      <p>
+                        <strong className="text-gray-800">Phone:</strong>{" "}
+                        {kyc.phone || "N/A"}
+                      </p>
+                      <p>
+                        <strong className="text-gray-800">Email:</strong>{" "}
+                        {kyc.email || "N/A"}
+                      </p>
+                      <p>
+                        <strong className="text-gray-800">Address:</strong>{" "}
+                        {kyc.address || "N/A"}
+                      </p>
+                    </div>
+
+                    <div className="border-t mt-4 pt-4 space-y-3">
+                      <h4 className="font-bold text-gray-800">
+                        Submitted Documents
+                      </h4>
+
+                      <div className="flex flex-col gap-2">
+                        {getDocumentLink(
+                          kyc.drivingLicenseUrl,
+                          "Driving License"
+                        )}
+                        {getDocumentLink(
+                          kyc.addressProofUrl,
+                          "Address Proof"
+                        )}
+                        {getDocumentLink(kyc.selfieUrl, "Selfie")}
+                      </div>
+                    </div>
+
+                    {status === "pending" && (
+                      <div className="mt-4 bg-yellow-50 border border-yellow-200 rounded-lg p-3">
+                        <p className="font-semibold text-yellow-800">
+                          Verification Pending
+                        </p>
+                        <p className="text-sm text-yellow-700 mt-1">
+                          Your documents are under review. Payment will be
+                          available after admin approval.
+                        </p>
+                      </div>
+                    )}
+
+                    {status === "verified" && (
+                      <div className="mt-4 bg-green-50 border border-green-200 rounded-lg p-3">
+                        <p className="font-semibold text-green-800">
+                          KYC Verified Successfully
+                        </p>
+
+                        {alreadyPaid ? (
+                          <p className="text-sm text-green-700 mt-2">
+                            Payment completed for this product.
+                          </p>
+                        ) : (
+                          <>
+                            <p className="text-sm text-green-700 mt-1 mb-3">
+                              Your product is approved. You can now proceed
+                              with payment.
+                            </p>
+
+                            <Link
+                              to={`/payment/${kyc.productId}`}
+                              className="block text-center bg-green-600 hover:bg-green-700 text-white font-semibold py-2.5 px-4 rounded-lg transition"
+                            >
+                              Pay Now
+                            </Link>
+                          </>
+                        )}
+                      </div>
+                    )}
+
+                    {status === "rejected" && (
+                      <div className="mt-4 bg-red-50 border border-red-200 rounded-lg p-3">
+                        <p className="font-semibold text-red-800">
+                          KYC Verification Rejected
+                        </p>
+                        <p className="text-sm text-red-700 mt-1">
+                          {kyc.rejectionReason ||
+                            "Your documents could not be verified."}
+                        </p>
+                        <p className="text-xs text-red-600 mt-2">
+                          Please submit your KYC again for this product.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        <section>
+          <h2 className="text-2xl font-bold text-gray-900 mb-5">
+            Booking History ({bookings.length})
+          </h2>
+
+          {bookings.length === 0 ? (
+            <div className="bg-white rounded-xl shadow p-8 text-center">
+              <p className="text-gray-500">
+                You haven't completed any bookings yet.
+              </p>
+              <Link
+                to="/rentals"
+                className="inline-block mt-4 bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg transition"
+              >
+                Browse Rentals
+              </Link>
+            </div>
+          ) : (
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {bookings.map((booking) => (
                 <div
                   key={booking._id}
-                  className="bg-white rounded-xl shadow-md overflow-hidden hover:shadow-xl transition"
+                  className="bg-white rounded-xl shadow-md overflow-hidden"
                 >
                   {booking.productImage ? (
                     <img
@@ -195,7 +350,7 @@ const MyBookings = () => {
                       alt={booking.productName}
                       className="w-full h-48 object-cover"
                       onError={(e) => {
-                        e.target.style.display = "none";
+                        e.currentTarget.style.display = "none";
                       }}
                     />
                   ) : (
@@ -205,133 +360,45 @@ const MyBookings = () => {
                   )}
 
                   <div className="p-5">
-                    <div className="flex justify-between items-start gap-3 mb-4">
-                      <h2 className="text-xl font-bold text-gray-900">
-                        {booking.productName}
-                      </h2>
+                    <h3 className="text-xl font-bold text-gray-900 mb-3">
+                      {booking.productName}
+                    </h3>
 
-                      <span className="text-xs bg-green-100 text-green-700 px-3 py-1 rounded-full font-semibold whitespace-nowrap">
-                        {booking.status}
-                      </span>
-                    </div>
-
-                    <div className="space-y-2 text-gray-600">
+                    <div className="space-y-2 text-sm text-gray-600">
                       <p>
-                        <span className="font-semibold text-gray-800">
-                          Start:
-                        </span>{" "}
+                        <strong>Booking ID:</strong>{" "}
+                        {booking.bookingId || booking._id}
+                      </p>
+                      <p>
+                        <strong>Start:</strong>{" "}
                         {formatDate(booking.startDate)}
                       </p>
-
                       <p>
-                        <span className="font-semibold text-gray-800">
-                          End:
-                        </span>{" "}
+                        <strong>End:</strong>{" "}
                         {formatDate(booking.endDate)}
                       </p>
-
                       <p>
-                        <span className="font-semibold text-gray-800">
-                          Amount:
-                        </span>{" "}
-                        ₹{booking.amount}
+                        <strong>Amount:</strong> ₹{booking.amount}
                       </p>
-
                       <p>
-                        <span className="font-semibold text-gray-800">
-                          Payment:
-                        </span>{" "}
-                        <span className="font-semibold text-green-600">
-                          {booking.paymentStatus || "Not paid"}
-                        </span>
+                        <strong>Booking Status:</strong>{" "}
+                        {booking.status || "N/A"}
+                      </p>
+                      <p>
+                        <strong>Payment Status:</strong>{" "}
+                        {booking.paymentStatus || "Not paid"}
                       </p>
                     </div>
 
-                    <div className="border-t mt-5 pt-4">
-                      <div className="flex items-center justify-between mb-3">
-                        <h3 className="font-bold text-gray-900">
-                          KYC Verification
-                        </h3>
-
-                        <span
-                          className={`text-xs px-3 py-1 rounded-full font-semibold capitalize ${getKycBadge(
-                            kycStatus
-                          )}`}
-                        >
-                          {kycStatus || "Not Submitted"}
-                        </span>
-                      </div>
-
-                      {!kyc && (
-                        <div className="bg-gray-50 rounded-lg p-3">
-                          <p className="text-sm text-gray-600">
-                            KYC details are not available for this booking yet.
-                          </p>
-                        </div>
-                      )}
-
-                      {kycStatus === "pending" && (
-                        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
-                          <p className="font-semibold text-yellow-800">
-                            Your KYC is under review
-                          </p>
-                          <p className="text-sm text-yellow-700 mt-1">
-                            Our team is checking your documents. Please wait for approval.
-                          </p>
-                        </div>
-                      )}
-
-                      {kycStatus === "verified" && (
-                        <div className="bg-green-50 border border-green-200 rounded-lg p-3">
-                          <p className="font-semibold text-green-800">
-                            Your KYC has been approved!
-                          </p>
-                          <p className="text-sm text-green-700 mt-1 mb-3">
-                            You can now proceed with payment.
-                          </p>
-
-                          <Link
-                            to={`/payment/${kyc._id}`}
-                            className="block text-center bg-green-600 hover:bg-green-700 text-white font-semibold py-2.5 px-4 rounded-lg transition"
-                          >
-                            Proceed to Payment
-                          </Link>
-                        </div>
-                      )}
-
-                      {kycStatus === "rejected" && (
-                        <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-                          <p className="font-semibold text-red-800">
-                            KYC Verification Rejected
-                          </p>
-                          <p className="text-sm text-red-700 mt-1">
-                            {kyc.rejectionReason ||
-                              "Your documents could not be verified. Please contact support."}
-                          </p>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="border-t mt-5 pt-4">
-                      <p className="text-xs text-gray-400">
-                        Booking created
-                      </p>
-                      <p className="text-sm text-gray-600">
-                        {formatDateTime(booking.createdAt)}
-                      </p>
-                    </div>
-
-                    {booking.bookingId && (
-                      <p className="text-xs text-gray-400 mt-3 break-all">
-                        Booking ID: {booking.bookingId}
-                      </p>
-                    )}
+                    <p className="text-xs text-gray-400 mt-4">
+                      Created: {formatDateTime(booking.createdAt)}
+                    </p>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );
