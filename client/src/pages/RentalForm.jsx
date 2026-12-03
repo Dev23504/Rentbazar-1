@@ -1,4 +1,5 @@
-import { useMemo, useState, useRef, useEffect, useCallback } from "react";
+
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -26,18 +27,31 @@ const SECURITY_DEPOSIT = 500;
 const inputClass =
   "mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 outline-none focus:border-leaf-600 focus:ring-2 focus:ring-leaf-600/30";
 
-const formatINR = (value) => `₹${Number(value).toLocaleString("en-IN")}`;
+const formatINR = (value) =>
+  `₹${Number(value).toLocaleString("en-IN")}`;
 
 const getDays = (startDate, endDate) => {
   if (!startDate || !endDate) return 0;
+
   const start = new Date(`${startDate}T00:00:00`);
   const end = new Date(`${endDate}T00:00:00`);
+
   if (end < start) return 0;
-  return Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1;
+
+  return (
+    Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1
+  );
 };
 
-/* ─── FileField ─── */
-const FileField = ({ icon: Icon, label, name, accept, file, hint, onChange }) => (
+const FileField = ({
+  icon: Icon,
+  label,
+  name,
+  accept,
+  file,
+  hint,
+  onChange,
+}) => (
   <label
     className={`block cursor-pointer rounded-2xl border-2 border-dashed p-5 transition-colors ${
       file
@@ -48,7 +62,9 @@ const FileField = ({ icon: Icon, label, name, accept, file, hint, onChange }) =>
     <div className="flex items-start gap-4">
       <div
         className={`h-11 w-11 shrink-0 rounded-full flex items-center justify-center ${
-          file ? "bg-leaf-600 text-white" : "bg-sage-100 text-leaf-600"
+          file
+            ? "bg-leaf-600 text-white"
+            : "bg-sage-100 text-leaf-600"
         }`}
       >
         {file ? <FileCheck2 size={22} /> : <Icon size={22} />}
@@ -63,7 +79,8 @@ const FileField = ({ icon: Icon, label, name, accept, file, hint, onChange }) =>
           </p>
         ) : (
           <p className="mt-1 text-sm text-slate-500 flex items-center gap-1">
-            <UploadCloud size={15} /> Tap to choose a file
+            <UploadCloud size={15} />
+            Tap to choose a file
           </p>
         )}
 
@@ -82,7 +99,6 @@ const FileField = ({ icon: Icon, label, name, accept, file, hint, onChange }) =>
   </label>
 );
 
-/* ─── LiveSelfie: webcam se seedha photo ─── */
 const LiveSelfie = ({ onCapture, captured, onRetake }) => {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
@@ -90,27 +106,53 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
 
   const [cameraOn, setCameraOn] = useState(false);
   const [camError, setCamError] = useState("");
-  const [facingMode, setFacingMode] = useState("user"); // user = front, environment = back
+  const [facingMode, setFacingMode] = useState("user");
+
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+
+    setCameraOn(false);
+  }, []);
 
   const startCamera = useCallback(async (mode = "user") => {
-    // pehle purana stream band karo
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCamError("Camera is not supported or the page is not using HTTPS.");
+      return;
     }
+
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+
+    setCameraOn(false);
     setCamError("");
+
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: mode, width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: {
+          facingMode: mode,
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
         audio: false,
       });
+
       streamRef.current = stream;
+
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
       }
+
       setCameraOn(true);
     } catch (err) {
       if (err.name === "NotAllowedError") {
-        setCamError("Camera permission denied. Please allow camera access in your browser settings.");
+        setCamError(
+          "Camera permission denied. Please allow camera access in browser settings."
+        );
       } else if (err.name === "NotFoundError") {
         setCamError("No camera found on this device.");
       } else {
@@ -119,11 +161,10 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
     }
   }, []);
 
-  // component unmount pe camera band karo
   useEffect(() => {
     return () => {
       if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current.getTracks().forEach((track) => track.stop());
       }
     };
   }, []);
@@ -131,14 +172,16 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
   const handleCapture = () => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
-    if (!video || !canvas) return;
+
+    if (!video || !canvas || !video.videoWidth) return;
 
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
 
     const ctx = canvas.getContext("2d");
 
-    // front camera me mirror effect hota hai — canvas me flip karke save karo
+    if (!ctx) return;
+
     if (facingMode === "user") {
       ctx.translate(canvas.width, 0);
       ctx.scale(-1, 1);
@@ -149,15 +192,15 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
     canvas.toBlob(
       (blob) => {
         if (!blob) return;
-        const file = new File([blob], "selfie.jpg", { type: "image/jpeg" });
-        const previewUrl = canvas.toDataURL("image/jpeg", 0.9);
-        onCapture(file, previewUrl);
 
-        // camera band karo
-        if (streamRef.current) {
-          streamRef.current.getTracks().forEach((t) => t.stop());
-        }
-        setCameraOn(false);
+        const file = new File([blob], "selfie.jpg", {
+          type: "image/jpeg",
+        });
+
+        const previewUrl = canvas.toDataURL("image/jpeg", 0.9);
+
+        onCapture(file, previewUrl);
+        stopCamera();
       },
       "image/jpeg",
       0.9
@@ -170,12 +213,13 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
   };
 
   const toggleCamera = () => {
-    const newMode = facingMode === "user" ? "environment" : "user";
+    const newMode =
+      facingMode === "user" ? "environment" : "user";
+
     setFacingMode(newMode);
     startCamera(newMode);
   };
 
-  // agar photo le li hai to preview dikhao
   if (captured) {
     return (
       <div className="md:col-span-2 rounded-2xl border-2 border-leaf-600 bg-sage-50 p-5">
@@ -183,9 +227,14 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
           <div className="h-11 w-11 rounded-full bg-leaf-600 text-white flex items-center justify-center">
             <FileCheck2 size={22} />
           </div>
+
           <div>
-            <p className="font-semibold text-slate-900">Live Selfie</p>
-            <p className="text-sm text-leaf-700">Photo captured successfully</p>
+            <p className="font-semibold text-slate-900">
+              Live Selfie
+            </p>
+            <p className="text-sm text-leaf-700">
+              Photo captured successfully
+            </p>
           </div>
         </div>
 
@@ -195,6 +244,7 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
             alt="Your selfie"
             className="h-28 w-28 rounded-xl object-cover border-2 border-leaf-600"
           />
+
           <button
             type="button"
             onClick={handleRetake}
@@ -208,7 +258,6 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
     );
   }
 
-  // camera on hai to stream dikhao
   if (cameraOn) {
     return (
       <div className="md:col-span-2 rounded-2xl border-2 border-forest-900 bg-slate-900 overflow-hidden">
@@ -219,10 +268,12 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
             playsInline
             muted
             className="w-full max-h-72 object-cover"
-            style={{ transform: facingMode === "user" ? "scaleX(-1)" : "none" }}
+            style={{
+              transform:
+                facingMode === "user" ? "scaleX(-1)" : "none",
+            }}
           />
 
-          {/* oval face guide */}
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
             <div className="w-36 h-44 rounded-full border-4 border-white/60 border-dashed" />
           </div>
@@ -238,7 +289,9 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
         </div>
 
         <div className="flex items-center justify-between px-5 py-4 bg-slate-900">
-          <p className="text-sm text-slate-300">Align your face in the oval</p>
+          <p className="text-sm text-slate-300">
+            Align your face in the oval
+          </p>
 
           <button
             type="button"
@@ -251,12 +304,7 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
 
           <button
             type="button"
-            onClick={() => {
-              if (streamRef.current) {
-                streamRef.current.getTracks().forEach((t) => t.stop());
-              }
-              setCameraOn(false);
-            }}
+            onClick={stopCamera}
             className="text-slate-400 hover:text-white transition-colors"
           >
             <X size={22} />
@@ -268,7 +316,6 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
     );
   }
 
-  // default: "Open Camera" button
   return (
     <div className="md:col-span-2">
       {camError && (
@@ -285,8 +332,11 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
         <div className="h-14 w-14 rounded-full bg-sage-100 text-leaf-600 flex items-center justify-center">
           <Camera size={28} />
         </div>
+
         <div className="text-center">
-          <p className="font-semibold text-slate-900">Take Live Selfie</p>
+          <p className="font-semibold text-slate-900">
+            Take Live Selfie
+          </p>
           <p className="text-sm text-slate-500 mt-1">
             Opens webcam / front camera in browser. No gallery upload allowed.
           </p>
@@ -296,22 +346,12 @@ const LiveSelfie = ({ onCapture, captured, onRetake }) => {
   );
 };
 
-/* ─── Main Component ─── */
 const RentalForm = () => {
   const { id } = useParams();
   const navigate = useNavigate();
 
-  const userProducts = useMemo(() => {
-    try {
-      return JSON.parse(localStorage.getItem("userProducts") || "[]");
-    } catch {
-      return [];
-    }
-  }, []);
-
-  const product = [...products, ...userProducts].find(
-    (item) => String(item.id) === String(id)
-  );
+  const [product, setProduct] = useState(null);
+  const [productLoading, setProductLoading] = useState(true);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -333,18 +373,81 @@ const RentalForm = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchProduct = async () => {
+      try {
+        setProductLoading(true);
+        setProduct(null);
+
+        const localProducts = JSON.parse(
+          localStorage.getItem("userProducts") || "[]"
+        );
+
+        const localProduct = [...products, ...localProducts].find(
+          (item) => String(item.id) === String(id)
+        );
+
+        if (localProduct) {
+          if (isMounted) setProduct(localProduct);
+          return;
+        }
+
+        const response = await fetch(
+          `${API_URL}/api/products/${encodeURIComponent(id)}`
+        );
+
+        const result = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          throw new Error(result.message || "Product not found");
+        }
+
+        if (isMounted) {
+          setProduct(result.product || result);
+        }
+      } catch (err) {
+        console.error("Product Fetch Error:", err);
+
+        if (isMounted) {
+          setProduct(null);
+        }
+      } finally {
+        if (isMounted) {
+          setProductLoading(false);
+        }
+      }
+    };
+
+    fetchProduct();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [id]);
+
   const today = new Date().toISOString().split("T")[0];
 
   const handleChange = (e) => {
-    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+    setFormData((prev) => ({
+      ...prev,
+      [e.target.name]: e.target.value,
+    }));
   };
 
   const handleFileChange = (e) => {
     const { name, files } = e.target;
     const file = files?.[0];
+
     if (!file) return;
 
-    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "application/pdf",
+    ];
 
     if (!allowedTypes.includes(file.type)) {
       setError("Please upload a JPG, PNG, WEBP, or PDF file.");
@@ -359,16 +462,28 @@ const RentalForm = () => {
     }
 
     setError("");
-    setDocuments((prev) => ({ ...prev, [name]: file }));
+
+    setDocuments((prev) => ({
+      ...prev,
+      [name]: file,
+    }));
   };
 
   const handleSelfieCapture = (file, previewUrl) => {
-    setDocuments((prev) => ({ ...prev, selfie: file }));
+    setDocuments((prev) => ({
+      ...prev,
+      selfie: file,
+    }));
+
     setSelfiePreview(previewUrl);
   };
 
   const handleSelfieRetake = () => {
-    setDocuments((prev) => ({ ...prev, selfie: null }));
+    setDocuments((prev) => ({
+      ...prev,
+      selfie: null,
+    }));
+
     setSelfiePreview(null);
   };
 
@@ -376,10 +491,22 @@ const RentalForm = () => {
     e.preventDefault();
     setError("");
 
-    if (!product) { setError("Product not found."); return; }
+    if (!product) {
+      setError("Product not found.");
+      return;
+    }
 
-    if (!formData.name.trim() || !formData.phone.trim() || !formData.email.trim() || !formData.address.trim() || !formData.startDate || !formData.endDate) {
-      setError("Please fill all personal details and rental dates.");
+    if (
+      !formData.name.trim() ||
+      !formData.phone.trim() ||
+      !formData.email.trim() ||
+      !formData.address.trim() ||
+      !formData.startDate ||
+      !formData.endDate
+    ) {
+      setError(
+        "Please fill all personal details and rental dates."
+      );
       return;
     }
 
@@ -388,28 +515,67 @@ const RentalForm = () => {
       return;
     }
 
-    if (!documents.drivingLicense || !documents.addressProof || !documents.selfie) {
-      setError("Upload your driving licence, address proof, and take a live selfie.");
+    if (
+      !documents.drivingLicense ||
+      !documents.addressProof ||
+      !documents.selfie
+    ) {
+      setError(
+        "Upload your driving licence, address proof, and take a live selfie."
+      );
       return;
     }
 
-    if (!consent) { setError("Please provide consent for identity verification."); return; }
+    if (!consent) {
+      setError(
+        "Please provide consent for identity verification."
+      );
+      return;
+    }
 
     const start = new Date(`${formData.startDate}T00:00:00`);
     const end = new Date(`${formData.endDate}T00:00:00`);
+    const todayDate = new Date(`${today}T00:00:00`);
 
-    if (start < new Date(`${today}T00:00:00`)) { setError("Start date cannot be in the past."); return; }
-    if (end < start) { setError("End date cannot be before start date."); return; }
+    if (start < todayDate) {
+      setError("Start date cannot be in the past.");
+      return;
+    }
 
-    const days = getDays(formData.startDate, formData.endDate);
-    const subtotal = Number(product.price) * days;
+    if (end < start) {
+      setError("End date cannot be before start date.");
+      return;
+    }
+
+    const productId = product._id || product.id;
+    const productTitle = product.title || product.name;
+    const productPrice = Number(
+      product.price ?? product.pricePerDay ?? 0
+    );
+    const productImage = product.image || product.imageUrl || "";
+
+    if (!productId || !productTitle || !Number.isFinite(productPrice) || productPrice <= 0) {
+      setError("Product details are incomplete or invalid.");
+      return;
+    }
+
+    const days = getDays(
+      formData.startDate,
+      formData.endDate
+    );
+
+    const subtotal = productPrice * days;
     const total = subtotal + SECURITY_DEPOSIT;
 
     const rentalData = {
       product: {
-        id: product.id, title: product.title, category: product.category,
-        location: product.location, image: product.image,
-        price: Number(product.price), rating: product.rating || 5,
+        id: String(productId),
+        title: productTitle,
+        category: product.category,
+        location: product.location,
+        image: productImage,
+        price: productPrice,
+        rating: product.rating || 5,
         owner: {
           name: product.owner?.name || "N/A",
           phone: product.owner?.phone || "N/A",
@@ -417,21 +583,34 @@ const RentalForm = () => {
         },
       },
       customer: {
-        name: formData.name.trim(), phone: formData.phone.trim(),
-        email: formData.email.trim(), address: formData.address.trim(),
-        startDate: formData.startDate, endDate: formData.endDate,
+        name: formData.name.trim(),
+        phone: formData.phone.trim(),
+        email: formData.email.trim(),
+        address: formData.address.trim(),
+        startDate: formData.startDate,
+        endDate: formData.endDate,
       },
-      days, subtotal, securityDeposit: SECURITY_DEPOSIT, total,
-      paymentMethod: "", paymentId: "", orderId: "", signature: "",
-      bookingId: "", bookingDate: "", status: "Pending", verificationStatus: "pending",
+      days,
+      subtotal,
+      securityDeposit: SECURITY_DEPOSIT,
+      total,
+      paymentMethod: "",
+      paymentId: "",
+      orderId: "",
+      signature: "",
+      bookingId: "",
+      bookingDate: "",
+      status: "Pending",
+      verificationStatus: "pending",
     };
 
     const body = new FormData();
+
     body.append("name", formData.name.trim());
     body.append("phone", formData.phone.trim());
     body.append("email", formData.email.trim());
     body.append("address", formData.address.trim());
-    body.append("productId", String(product.id));
+    body.append("productId", String(productId));
     body.append("drivingLicense", documents.drivingLicense);
     body.append("addressProof", documents.addressProof);
     body.append("selfie", documents.selfie);
@@ -439,35 +618,74 @@ const RentalForm = () => {
     setLoading(true);
 
     try {
-      const response = await fetch(`${API_URL}/api/kyc/submit`, {
-        method: "POST", body, credentials: "include",
-      });
+      const token = localStorage.getItem("token");
+
+      const response = await fetch(
+        `${API_URL}/api/kyc/submit`,
+        {
+          method: "POST",
+          body,
+          credentials: "include",
+          headers: token
+            ? { Authorization: `Bearer ${token}` }
+            : {},
+        }
+      );
 
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message || "KYC submission failed.");
 
-      rentalData.verificationId = result.verificationId || "";
-      rentalData.verificationStatus = result.status || "pending";
+      if (!response.ok) {
+        throw new Error(
+          result.message || "KYC submission failed."
+        );
+      }
 
-      localStorage.setItem("rentalData", JSON.stringify(rentalData));
+      rentalData.verificationId =
+        result.verificationId || "";
+
+      rentalData.verificationStatus =
+        result.status || "pending";
+
+      localStorage.setItem(
+        "rentalData",
+        JSON.stringify(rentalData)
+      );
 
       if (result.status === "verified") {
-        navigate(`/payment/${product.id}`);
+        navigate(`/payment/${productId}`);
       } else {
-        navigate(`/kyc-status/${result.verificationId || ""}`);
+        navigate(
+          `/kyc-status/${result.verificationId || ""}`
+        );
       }
     } catch (err) {
-      setError(err.message || "Could not submit verification. Check that the backend KYC endpoint is running.");
+      setError(
+        err.message ||
+          "Could not submit verification. Check that the backend KYC endpoint is running."
+      );
     } finally {
       setLoading(false);
     }
   };
 
+  if (productLoading) {
+    return (
+      <div className="min-h-[70vh] flex items-center justify-center">
+        <p className="text-lg text-slate-600">
+          Loading rental details...
+        </p>
+      </div>
+    );
+  }
+
   if (!product) {
     return (
       <div className="min-h-[70vh] flex items-center justify-center px-6">
         <div className="text-center">
-          <h2 className="text-3xl font-extrabold text-forest-900">Item not found</h2>
+          <h2 className="text-3xl font-extrabold text-forest-900">
+            Item not found
+          </h2>
+
           <button
             onClick={() => navigate("/rentals")}
             className="mt-6 rounded-xl bg-leaf-600 px-6 py-3 font-semibold text-white hover:bg-leaf-700 transition-colors"
@@ -479,9 +697,22 @@ const RentalForm = () => {
     );
   }
 
-  const days = getDays(formData.startDate, formData.endDate);
-  const subtotal = Number(product.price) * days;
-  const total = days ? subtotal + SECURITY_DEPOSIT : 0;
+  const productId = product._id || product.id;
+  const productTitle = product.title || product.name;
+  const productPrice = Number(
+    product.price ?? product.pricePerDay ?? 0
+  );
+  const productImage = product.image || product.imageUrl || "";
+
+  const days = getDays(
+    formData.startDate,
+    formData.endDate
+  );
+
+  const subtotal = productPrice * days;
+  const total = days
+    ? subtotal + SECURITY_DEPOSIT
+    : 0;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
@@ -494,57 +725,95 @@ const RentalForm = () => {
       </button>
 
       <h1 className="text-3xl md:text-4xl font-extrabold text-forest-900">
-        Rent {product.title}
+        Rent {productTitle}
       </h1>
+
       <p className="mt-2 text-slate-600">
         Add your details, upload your documents and take a live selfie.
       </p>
 
       {error && (
-        <div role="alert" className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div
+          role="alert"
+          className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+        >
           {error}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="mt-8 grid lg:grid-cols-12 gap-8 items-start">
-
-        {/* LEFT */}
+      <form
+        onSubmit={handleSubmit}
+        className="mt-8 grid lg:grid-cols-12 gap-8 items-start"
+      >
         <div className="lg:col-span-8 space-y-8">
-
-          {/* Personal Details */}
           <section className="bg-white border border-sage-100 rounded-3xl p-6 md:p-8">
-            <h2 className="text-xl font-bold text-slate-900">Your details</h2>
+            <h2 className="text-xl font-bold text-slate-900">
+              Your details
+            </h2>
 
             <div className="mt-5 grid gap-5 md:grid-cols-2">
               <label className="font-semibold text-sm">
                 Full name
-                <input required type="text" name="name" value={formData.name} onChange={handleChange}
-                  autoComplete="name" placeholder="As on your ID" className={inputClass} />
+                <input
+                  required
+                  type="text"
+                  name="name"
+                  value={formData.name}
+                  onChange={handleChange}
+                  autoComplete="name"
+                  placeholder="As on your ID"
+                  className={inputClass}
+                />
               </label>
 
               <label className="font-semibold text-sm">
                 Mobile number
-                <input required type="tel" name="phone" value={formData.phone} onChange={handleChange}
-                  maxLength={10} inputMode="numeric" placeholder="10-digit mobile number" className={inputClass} />
+                <input
+                  required
+                  type="tel"
+                  name="phone"
+                  value={formData.phone}
+                  onChange={handleChange}
+                  maxLength={10}
+                  inputMode="numeric"
+                  placeholder="10-digit mobile number"
+                  className={inputClass}
+                />
               </label>
 
               <label className="font-semibold text-sm">
                 Email address
-                <input required type="email" name="email" value={formData.email} onChange={handleChange}
-                  autoComplete="email" placeholder="you@example.com" className={inputClass} />
+                <input
+                  required
+                  type="email"
+                  name="email"
+                  value={formData.email}
+                  onChange={handleChange}
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  className={inputClass}
+                />
               </label>
 
               <label className="font-semibold text-sm">
                 Current address
-                <textarea required name="address" value={formData.address} onChange={handleChange}
-                  rows={3} placeholder="House no., street, city, PIN code" className={inputClass} />
+                <textarea
+                  required
+                  name="address"
+                  value={formData.address}
+                  onChange={handleChange}
+                  rows={3}
+                  placeholder="House no., street, city, PIN code"
+                  className={inputClass}
+                />
               </label>
             </div>
           </section>
 
-          {/* KYC / Identity */}
           <section className="bg-white border border-sage-100 rounded-3xl p-6 md:p-8">
-            <h2 className="text-xl font-bold text-slate-900">Identity verification</h2>
+            <h2 className="text-xl font-bold text-slate-900">
+              Identity verification
+            </h2>
 
             <p className="mt-2 text-sm text-slate-600 max-w-xl">
               Upload your driving licence and address proof. Then take a live selfie directly in the browser — gallery photos are not accepted.
@@ -552,20 +821,25 @@ const RentalForm = () => {
 
             <div className="mt-6 grid gap-5 md:grid-cols-2">
               <FileField
-                icon={IdCard} label="Driving licence" name="drivingLicense"
+                icon={IdCard}
+                label="Driving licence"
+                name="drivingLicense"
                 accept="image/jpeg,image/png,image/webp,application/pdf"
-                file={documents.drivingLicense} hint="JPG, PNG, WEBP or PDF. Max 5 MB."
+                file={documents.drivingLicense}
+                hint="JPG, PNG, WEBP or PDF. Max 5 MB."
                 onChange={handleFileChange}
               />
 
               <FileField
-                icon={FileText} label="Address proof" name="addressProof"
+                icon={FileText}
+                label="Address proof"
+                name="addressProof"
                 accept="image/jpeg,image/png,image/webp,application/pdf"
-                file={documents.addressProof} hint="Any accepted address-proof document. Max 5 MB."
+                file={documents.addressProof}
+                hint="Any accepted address-proof document. Max 5 MB."
                 onChange={handleFileChange}
               />
 
-              {/* Live Selfie — webcam se */}
               <LiveSelfie
                 onCapture={handleSelfieCapture}
                 captured={selfiePreview}
@@ -574,45 +848,70 @@ const RentalForm = () => {
             </div>
 
             <label className="mt-6 flex items-start gap-3 text-sm text-slate-700 cursor-pointer">
-              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)}
-                className="mt-1 h-4 w-4 accent-leaf-600" />
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+                className="mt-1 h-4 w-4 accent-leaf-600"
+              />
+
               <span>
                 I agree to RentBazar processing these documents and my live selfie to verify my identity for this rental, as described in the privacy policy.
               </span>
             </label>
           </section>
 
-          {/* Rental Dates */}
           <section className="bg-white border border-sage-100 rounded-3xl p-6 md:p-8">
-            <h2 className="text-xl font-bold text-slate-900">Rental dates</h2>
+            <h2 className="text-xl font-bold text-slate-900">
+              Rental dates
+            </h2>
 
             <div className="mt-5 grid gap-5 md:grid-cols-2">
               <label className="font-semibold text-sm">
                 Start date
-                <input required type="date" name="startDate" value={formData.startDate}
-                  min={today} onChange={handleChange} className={inputClass} />
+                <input
+                  required
+                  type="date"
+                  name="startDate"
+                  value={formData.startDate}
+                  min={today}
+                  onChange={handleChange}
+                  className={inputClass}
+                />
               </label>
 
               <label className="font-semibold text-sm">
                 End date
-                <input required type="date" name="endDate" value={formData.endDate}
-                  min={formData.startDate || today} onChange={handleChange} className={inputClass} />
+                <input
+                  required
+                  type="date"
+                  name="endDate"
+                  value={formData.endDate}
+                  min={formData.startDate || today}
+                  onChange={handleChange}
+                  className={inputClass}
+                />
               </label>
             </div>
           </section>
         </div>
 
-        {/* RIGHT sticky summary */}
         <aside className="lg:col-span-4 lg:sticky lg:top-24">
           <div className="bg-white border border-sage-100 rounded-3xl overflow-hidden">
             <img
-              src={product.image} alt={product.title}
+              src={productImage || imageFallback}
+              alt={productTitle}
               className="h-44 w-full object-cover bg-sage-100"
-              onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = imageFallback; }}
+              onError={(e) => {
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = imageFallback;
+              }}
             />
 
             <div className="p-6">
-              <h3 className="text-xl font-bold text-slate-900">{product.title}</h3>
+              <h3 className="text-xl font-bold text-slate-900">
+                {productTitle}
+              </h3>
 
               <p className="mt-1 text-sm text-slate-500 flex items-center gap-1">
                 <MapPin size={14} />
@@ -620,41 +919,60 @@ const RentalForm = () => {
               </p>
 
               {product.owner?.name && (
-                <p className="mt-1 text-sm text-slate-500">Listed by {product.owner.name}</p>
+                <p className="mt-1 text-sm text-slate-500">
+                  Listed by {product.owner.name}
+                </p>
               )}
 
               <div className="mt-5 space-y-3 text-sm border-t border-sage-100 pt-5">
                 <div className="flex justify-between">
-                  <span className="text-slate-600">Price per day</span>
-                  <span className="font-semibold">{formatINR(product.price)}</span>
+                  <span className="text-slate-600">
+                    Price per day
+                  </span>
+                  <span className="font-semibold">
+                    {formatINR(productPrice)}
+                  </span>
                 </div>
 
                 <div className="flex justify-between">
                   <span className="text-slate-600">Days</span>
-                  <span className="font-semibold">{days || "Choose dates"}</span>
+                  <span className="font-semibold">
+                    {days || "Choose dates"}
+                  </span>
                 </div>
 
                 <div className="flex justify-between">
                   <span className="text-slate-600">Rental</span>
-                  <span className="font-semibold">{days ? formatINR(subtotal) : "-"}</span>
+                  <span className="font-semibold">
+                    {days ? formatINR(subtotal) : "-"}
+                  </span>
                 </div>
 
                 <div className="flex justify-between">
-                  <span className="text-slate-600">Security deposit</span>
-                  <span className="font-semibold">{formatINR(SECURITY_DEPOSIT)}</span>
+                  <span className="text-slate-600">
+                    Security deposit
+                  </span>
+                  <span className="font-semibold">
+                    {formatINR(SECURITY_DEPOSIT)}
+                  </span>
                 </div>
 
                 <div className="flex justify-between border-t border-sage-100 pt-4 text-base">
                   <span className="font-bold">Total</span>
-                  <span className="font-extrabold text-forest-900">{days ? formatINR(total) : "-"}</span>
+                  <span className="font-extrabold text-forest-900">
+                    {days ? formatINR(total) : "-"}
+                  </span>
                 </div>
               </div>
 
               <button
-                type="submit" disabled={loading}
+                type="submit"
+                disabled={loading}
                 className="mt-6 w-full rounded-xl bg-marigold-400 hover:bg-marigold-500 py-4 text-lg font-bold text-forest-900 transition-colors disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {loading ? "Submitting for verification..." : "Verify and continue"}
+                {loading
+                  ? "Submitting for verification..."
+                  : "Verify and continue"}
               </button>
 
               <p className="mt-4 flex items-start gap-2 text-xs text-slate-500">

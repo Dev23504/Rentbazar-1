@@ -9,6 +9,7 @@ const authRoutes = require("./routes/authRoutes");
 const bookingRoutes = require("./routes/bookingRoutes");
 const kycRoutes = require("./routes/kycRoutes");
 const adminRoutes = require("./admin/adminRoutes");
+const productRoutes = require("./routes/productRoutes");
 
 const app = express();
 
@@ -55,6 +56,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/bookings", bookingRoutes);
 app.use("/api/kyc", kycRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/products", productRoutes);
 
 app.use((req, res) => {
   console.warn("API ROUTE NOT FOUND:", req.method, req.originalUrl);
@@ -101,6 +103,7 @@ async function startServer() {
     app.listen(PORT, "0.0.0.0", () => {
       console.log(`RentBazar server running on port ${PORT}`);
       console.log("Admin routes mounted at /api/admin");
+      console.log("Product routes mounted at /api/products");
     });
   } catch (error) {
     console.error("Server Startup Error:", error.message);

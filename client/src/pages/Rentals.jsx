@@ -1,6 +1,10 @@
+
+import { useEffect, useState } from "react";
 import { Search, MapPin, Star, ArrowRight } from "lucide-react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import products from "../data/product";
+
+const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 const categories = [
   "Cars",
@@ -21,14 +25,60 @@ const Rentals = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
+  const [dbProducts, setDbProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState("");
+
   const searchQuery = searchParams.get("search") || "";
   const selectedCategory = searchParams.get("category") || "";
 
-  const userProducts = JSON.parse(
-    localStorage.getItem("userProducts") || "[]"
-  );
+  useEffect(() => {
+    const fetchProducts = async () => {
+      try {
+        const response = await fetch(`${API}/api/products`);
+        const data = await response.json();
 
-  const allProducts = [...products, ...userProducts];
+        if (!response.ok) {
+          throw new Error(data.message || "Failed to load products");
+        }
+
+        const fetchedProducts = Array.isArray(data)
+          ? data
+          : data.products || data.items || [];
+
+        setDbProducts(fetchedProducts);
+        setApiError("");
+      } catch (error) {
+        console.error("Products Fetch Error:", error);
+        setApiError(error.message || "Unable to load products");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProducts();
+  }, []);
+
+  const userProducts = (() => {
+    try {
+      return JSON.parse(localStorage.getItem("userProducts") || "[]");
+    } catch {
+      return [];
+    }
+  })();
+
+  const allProducts = [
+    ...products,
+    ...userProducts,
+    ...dbProducts,
+  ];
+
+  const getProductId = (item) => item._id || item.id;
+
+  const getProductTitle = (item) => item.title || item.name || "";
+
+  const getProductPrice = (item) =>
+    item.price ?? item.pricePerDay ?? 0;
 
   const handleSearch = (e) => {
     const value = e.target.value;
@@ -43,15 +93,19 @@ const Rentals = () => {
   };
 
   const filteredProducts = allProducts.filter((product) => {
+    const title = getProductTitle(product).toLowerCase();
+    const category = (product.category || "").toLowerCase();
+    const location = (product.location || "").toLowerCase();
+
     const searchMatch =
       !searchQuery ||
-      product.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      product.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      product.location.toLowerCase().includes(searchQuery.toLowerCase());
+      title.includes(searchQuery.toLowerCase()) ||
+      category.includes(searchQuery.toLowerCase()) ||
+      location.includes(searchQuery.toLowerCase());
 
     const categoryMatch =
       !selectedCategory ||
-      product.category.toLowerCase() === selectedCategory.toLowerCase();
+      category === selectedCategory.toLowerCase();
 
     return searchMatch && categoryMatch;
   });
@@ -182,7 +236,19 @@ const Rentals = () => {
       </div>
 
       <div className="max-w-7xl mx-auto px-6 py-12">
-        {searchQuery && (
+        {loading && (
+          <p className="text-center text-gray-500 py-6">
+            Loading rental products...
+          </p>
+        )}
+
+        {apiError && (
+          <p className="text-center text-red-500 py-4">
+            Unable to load database products: {apiError}
+          </p>
+        )}
+
+        {!loading && searchQuery && (
           <div className="animate-fade-up">
             <div className="flex justify-between items-center mb-8">
               <h2 className="text-2xl md:text-3xl font-bold">
@@ -198,7 +264,7 @@ const Rentals = () => {
               <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
                 {filteredProducts.map((item, index) => (
                   <ProductCard
-                    key={item.id}
+                    key={getProductId(item)}
                     item={item}
                     navigate={navigate}
                     index={index}
@@ -223,7 +289,7 @@ const Rentals = () => {
           </div>
         )}
 
-        {!searchQuery && selectedCategory && (
+        {!loading && !searchQuery && selectedCategory && (
           <div className="animate-fade-up">
             <div className="flex justify-between items-center mb-8">
               <div>
@@ -248,7 +314,7 @@ const Rentals = () => {
               <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
                 {filteredProducts.map((item, index) => (
                   <ProductCard
-                    key={item.id}
+                    key={getProductId(item)}
                     item={item}
                     navigate={navigate}
                     index={index}
@@ -273,12 +339,12 @@ const Rentals = () => {
           </div>
         )}
 
-        {!searchQuery && !selectedCategory && (
+        {!loading && !searchQuery && !selectedCategory && (
           <>
             {categories.map((category, categoryIndex) => {
               const categoryProducts = allProducts.filter(
                 (product) =>
-                  product.category.toLowerCase() ===
+                  (product.category || "").toLowerCase() ===
                   category.toLowerCase()
               );
 
@@ -320,7 +386,7 @@ const Rentals = () => {
                   <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
                     {categoryProducts.map((item, index) => (
                       <ProductCard
-                        key={item.id}
+                        key={getProductId(item)}
                         item={item}
                         navigate={navigate}
                         index={index}
@@ -338,6 +404,10 @@ const Rentals = () => {
 };
 
 const ProductCard = ({ item, navigate, index = 0 }) => {
+  const productId = item._id || item.id;
+  const title = item.title || item.name || "";
+  const price = item.price ?? item.pricePerDay ?? 0;
+
   return (
     <div
       className="bg-white rounded-2xl overflow-hidden shadow-md hover:shadow-2xl transition-all duration-500 hover:-translate-y-2 group animate-scale-in"
@@ -347,8 +417,8 @@ const ProductCard = ({ item, navigate, index = 0 }) => {
     >
       <div className="relative h-52 overflow-hidden bg-gray-200">
         <img
-          src={item.image}
-          alt={item.title}
+          src={item.image || item.imageUrl}
+          alt={title}
           className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
           onError={(e) => {
             e.target.src =
@@ -367,7 +437,7 @@ const ProductCard = ({ item, navigate, index = 0 }) => {
 
       <div className="p-5">
         <h3 className="text-xl font-bold text-gray-800 transition-colors duration-300 group-hover:text-green-600">
-          {item.title}
+          {title}
         </h3>
 
         <p className="text-gray-500 mt-2 flex items-center gap-1 text-sm">
@@ -401,7 +471,7 @@ const ProductCard = ({ item, navigate, index = 0 }) => {
             </p>
 
             <h4 className="text-green-600 text-2xl font-bold">
-              ₹{item.price}
+              ₹{price}
 
               <span className="text-sm text-gray-500 font-normal">
                 {" "}
@@ -411,9 +481,7 @@ const ProductCard = ({ item, navigate, index = 0 }) => {
           </div>
 
           <button
-            onClick={() =>
-              navigate(`/product/${item.id}`)
-            }
+            onClick={() => navigate(`/product/${productId}`)}
             className="bg-green-600 hover:bg-green-700 text-white px-4 py-2.5 rounded-xl font-semibold transition-all duration-300 hover:scale-105 active:scale-95 shadow-sm hover:shadow-lg hover:shadow-green-200"
           >
             View Details

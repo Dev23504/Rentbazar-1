@@ -1,19 +1,25 @@
+
 import React, { useState } from "react";
 
+const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
+const initialProduct = {
+  title: "",
+  category: "",
+  price: "",
+  location: "",
+  description: "",
+  image: "",
+  owner: {
+    name: "",
+    phone: "",
+    email: "",
+  },
+};
+
 const AddProduct = () => {
-  const [product, setProduct] = useState({
-    title: "",
-    category: "",
-    price: "",
-    location: "",
-    description: "",
-    image: "",
-    owner: {
-      name: "",
-      phone: "",
-      email: "",
-    },
-  });
+  const [product, setProduct] = useState(initialProduct);
+  const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -36,51 +42,49 @@ const AddProduct = () => {
     }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
-    const existingProducts = JSON.parse(
-      localStorage.getItem("userProducts") || "[]"
-    );
+    const token = localStorage.getItem("token");
 
-    const newProduct = {
-      id: Date.now(),
-      title: product.title,
-      category: product.category,
-      price: Number(product.price),
-      location: product.location,
-      rating: 5,
-      image: product.image,
-      description: product.description,
-      owner: {
-        name: product.owner.name,
-        phone: product.owner.phone,
-        email: product.owner.email,
-      },
-    };
+    if (!token) {
+      alert("Please login first to add a product.");
+      return;
+    }
 
-    const updatedProducts = [...existingProducts, newProduct];
+    try {
+      setLoading(true);
 
-    localStorage.setItem(
-      "userProducts",
-      JSON.stringify(updatedProducts)
-    );
+      const response = await fetch(`${API}/api/products`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          ...product,
+          price: Number(product.price),
+        }),
+      });
 
-    alert("Product Added Successfully!");
+      const data = await response.json();
 
-    setProduct({
-      title: "",
-      category: "",
-      price: "",
-      location: "",
-      description: "",
-      image: "",
-      owner: {
-        name: "",
-        phone: "",
-        email: "",
-      },
-    });
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to add product");
+      }
+
+      alert("Product added successfully!");
+
+      setProduct({
+        ...initialProduct,
+        owner: { ...initialProduct.owner },
+      });
+    } catch (error) {
+      console.error("Add Product Error:", error);
+      alert(error.message || "Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -91,7 +95,6 @@ const AddProduct = () => {
         </h1>
 
         <form onSubmit={handleSubmit} className="space-y-6">
-
           <div>
             <h2 className="text-xl font-bold text-gray-800 mb-4">
               Product Details
@@ -102,7 +105,6 @@ const AddProduct = () => {
                 <label className="block mb-2 font-semibold">
                   Product Title
                 </label>
-
                 <input
                   type="text"
                   name="title"
@@ -118,7 +120,6 @@ const AddProduct = () => {
                 <label className="block mb-2 font-semibold">
                   Category
                 </label>
-
                 <select
                   name="category"
                   value={product.category}
@@ -146,7 +147,6 @@ const AddProduct = () => {
                 <label className="block mb-2 font-semibold">
                   Rent Price (Per Day)
                 </label>
-
                 <input
                   type="number"
                   name="price"
@@ -163,7 +163,6 @@ const AddProduct = () => {
                 <label className="block mb-2 font-semibold">
                   Location
                 </label>
-
                 <input
                   type="text"
                   name="location"
@@ -179,7 +178,6 @@ const AddProduct = () => {
                 <label className="block mb-2 font-semibold">
                   Image URL
                 </label>
-
                 <input
                   type="url"
                   name="image"
@@ -195,7 +193,6 @@ const AddProduct = () => {
                 <label className="block mb-2 font-semibold">
                   Description
                 </label>
-
                 <textarea
                   name="description"
                   rows="4"
@@ -219,7 +216,6 @@ const AddProduct = () => {
                 <label className="block mb-2 font-semibold">
                   Owner Name
                 </label>
-
                 <input
                   type="text"
                   name="name"
@@ -235,7 +231,6 @@ const AddProduct = () => {
                 <label className="block mb-2 font-semibold">
                   Owner Phone
                 </label>
-
                 <input
                   type="tel"
                   name="phone"
@@ -253,7 +248,6 @@ const AddProduct = () => {
                 <label className="block mb-2 font-semibold">
                   Owner Email
                 </label>
-
                 <input
                   type="email"
                   name="email"
@@ -269,9 +263,10 @@ const AddProduct = () => {
 
           <button
             type="submit"
-            className="w-full bg-green-600 hover:bg-green-700 text-white py-3 rounded-lg font-semibold transition"
+            disabled={loading}
+            className="w-full bg-green-600 hover:bg-green-700 disabled:bg-gray-400 text-white py-3 rounded-lg font-semibold transition"
           >
-            Add Product
+            {loading ? "Adding Product..." : "Add Product"}
           </button>
         </form>
       </div>
@@ -280,4 +275,3 @@ const AddProduct = () => {
 };
 
 export default AddProduct;
-
