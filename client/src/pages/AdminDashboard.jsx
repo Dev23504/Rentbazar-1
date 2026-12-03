@@ -42,7 +42,7 @@ const AdminDashboard = () => {
       setError("");
 
       const response = await fetch(
-        "https://rentbazar-backend.onrender.com/api/admin/dashboard",
+        "https://rentbazar-backend-dev.onrender.com/api/admin/dashboard",
         {
           headers: {
             Authorization: `Bearer ${token}`,

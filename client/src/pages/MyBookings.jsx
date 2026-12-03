@@ -23,7 +23,7 @@ const MyBookings = () => {
       }
 
       const response = await fetch(
-        "https://rentbazar-backend.onrender.com/api/bookings/my-bookings",
+        "https://rentbazar-backend-dev.onrender.com/api/bookings/my-bookings",
         {
           method: "GET",
           headers: {

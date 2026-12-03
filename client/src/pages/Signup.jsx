@@ -38,7 +38,7 @@ const Signup = () => {
       setLoading(true);
 
       const response = await fetch(
-        "https://rentbazar-backend.onrender.com/api/auth/signup",
+        "https://rentbazar-backend-dev.onrender.com/api/auth/signup",
         {
           method: "POST",
           headers: {
@@ -250,3 +250,4 @@ const Signup = () => {
 };
 
 export default Signup;
+
