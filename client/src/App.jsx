@@ -32,181 +32,216 @@ import AdminUsers from "./admin/AdminUsers";
 import AdminBookings from "./admin/AdminBookings";
 import AdminKYC from "./admin/AdminKYC";
 
-function AdminGuard({ children }) {
+const getAuthData = () => {
   const token = localStorage.getItem("token");
-  let user = null;
 
   try {
-    user = JSON.parse(localStorage.getItem("user") || "null");
-  } catch {
-    user = null;
-  }
+    const user = JSON.parse(localStorage.getItem("user") || "null");
 
-  if (!token) {
+    return {
+      isLoggedIn: Boolean(token),
+      isAdmin: Boolean(token && user?.role === "admin"),
+    };
+  } catch {
+    return {
+      isLoggedIn: Boolean(token),
+      isAdmin: false,
+    };
+  }
+};
+
+function AdminGuard({ children }) {
+  const { isLoggedIn, isAdmin } = getAuthData();
+
+  if (!isLoggedIn) {
     return <Navigate to="/admin/login" replace />;
   }
 
-  if (user?.role !== "admin") {
+  if (!isAdmin) {
     return <Navigate to="/" replace />;
   }
 
   return children;
 }
 
-function App() {
-  const [isLoggedIn, setIsLoggedIn] = useState(
-    Boolean(localStorage.getItem("token"))
+function UserGuard({ children }) {
+  const { isLoggedIn, isAdmin } = getAuthData();
+
+  if (!isLoggedIn) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (isAdmin) {
+    return <Navigate to="/admin" replace />;
+  }
+
+  return (
+    <ProtectedRoute>
+      {children}
+    </ProtectedRoute>
   );
+}
+
+function App() {
+  const [auth, setAuth] = useState(getAuthData);
 
   useEffect(() => {
-    const checkAuth = () => {
-      setIsLoggedIn(Boolean(localStorage.getItem("token")));
+    const updateAuth = () => {
+      setAuth(getAuthData());
     };
 
-    checkAuth();
-
-    window.addEventListener("authChanged", checkAuth);
-    window.addEventListener("storage", checkAuth);
+    window.addEventListener("authChanged", updateAuth);
+    window.addEventListener("storage", updateAuth);
 
     return () => {
-      window.removeEventListener("authChanged", checkAuth);
-      window.removeEventListener("storage", checkAuth);
+      window.removeEventListener("authChanged", updateAuth);
+      window.removeEventListener("storage", updateAuth);
     };
   }, []);
 
+  const { isLoggedIn, isAdmin } = auth;
+
   return (
     <BrowserRouter>
-      {isLoggedIn && <Navbar />}
+      {!isAdmin && isLoggedIn && <Navbar />}
 
       <Routes>
         <Route
           path="/login"
           element={
-            isLoggedIn ? <Navigate to="/" replace /> : <Login />
+            isLoggedIn ? (
+              <Navigate to={isAdmin ? "/admin" : "/"} replace />
+            ) : (
+              <Login />
+            )
           }
         />
 
         <Route
           path="/signup"
           element={
-            isLoggedIn ? <Navigate to="/" replace /> : <Signup />
+            isLoggedIn ? (
+              <Navigate to={isAdmin ? "/admin" : "/"} replace />
+            ) : (
+              <Signup />
+            )
           }
         />
 
         <Route
           path="/"
           element={
-            <ProtectedRoute>
+            <UserGuard>
               <Home />
-            </ProtectedRoute>
+            </UserGuard>
           }
         />
 
         <Route
           path="/about"
           element={
-            <ProtectedRoute>
+            <UserGuard>
               <About />
-            </ProtectedRoute>
+            </UserGuard>
           }
         />
 
         <Route
           path="/rentals"
           element={
-            <ProtectedRoute>
+            <UserGuard>
               <Rentals />
-            </ProtectedRoute>
+            </UserGuard>
           }
         />
 
         <Route
           path="/add-product"
           element={
-            <ProtectedRoute>
+            <UserGuard>
               <AddProduct />
-            </ProtectedRoute>
+            </UserGuard>
           }
         />
 
         <Route
           path="/my-listings"
           element={
-            <ProtectedRoute>
+            <UserGuard>
               <MyListings />
-            </ProtectedRoute>
+            </UserGuard>
           }
         />
 
         <Route
           path="/my-bookings"
           element={
-            <ProtectedRoute>
+            <UserGuard>
               <MyBookings />
-            </ProtectedRoute>
+            </UserGuard>
           }
         />
 
         <Route
           path="/profile"
           element={
-            <ProtectedRoute>
+            <UserGuard>
               <Profile />
-            </ProtectedRoute>
+            </UserGuard>
           }
         />
 
         <Route
           path="/contact"
           element={
-            <ProtectedRoute>
+            <UserGuard>
               <Contact />
-            </ProtectedRoute>
+            </UserGuard>
           }
         />
 
         <Route
           path="/categories"
           element={
-            <ProtectedRoute>
+            <UserGuard>
               <Categories />
-            </ProtectedRoute>
+            </UserGuard>
           }
         />
 
         <Route
           path="/product/:id"
           element={
-            <ProtectedRoute>
+            <UserGuard>
               <ProductDetails />
-            </ProtectedRoute>
+            </UserGuard>
           }
         />
 
         <Route
           path="/rental/:id"
           element={
-            <ProtectedRoute>
+            <UserGuard>
               <RentalForm />
-            </ProtectedRoute>
+            </UserGuard>
           }
         />
 
         <Route
           path="/payment/:id"
           element={
-            <ProtectedRoute>
+            <UserGuard>
               <Payment />
-            </ProtectedRoute>
+            </UserGuard>
           }
         />
 
         <Route
           path="/bill/:id"
           element={
-            <ProtectedRoute>
+            <UserGuard>
               <Bill />
-            </ProtectedRoute>
+            </UserGuard>
           }
         />
 
@@ -214,7 +249,7 @@ function App() {
           path="/admin/login"
           element={
             isLoggedIn ? (
-              <Navigate to="/admin" replace />
+              <Navigate to={isAdmin ? "/admin" : "/"} replace />
             ) : (
               <AdminLogin />
             )
@@ -240,17 +275,22 @@ function App() {
           path="*"
           element={
             <Navigate
-              to={isLoggedIn ? "/" : "/login"}
+              to={
+                !isLoggedIn
+                  ? "/login"
+                  : isAdmin
+                  ? "/admin"
+                  : "/"
+              }
               replace
             />
           }
         />
       </Routes>
 
-      {isLoggedIn && <Footer />}
+      {!isAdmin && isLoggedIn && <Footer />}
     </BrowserRouter>
   );
 }
 
 export default App;
-
