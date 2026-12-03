@@ -106,29 +106,18 @@ router.post(
 
       const existingKyc = await Kyc.findOne({
         user: userId,
-        status: "pending",
+        status: { $in: ["pending", "verified"] },
       });
 
       if (existingKyc) {
         return res.status(409).json({
           success: false,
-          message: "Your KYC is already pending review.",
+          message:
+            existingKyc.status === "verified"
+              ? "Your KYC is already verified."
+              : "Your KYC is already pending review.",
           verificationId: existingKyc._id,
           status: existingKyc.status,
-        });
-      }
-
-      const verifiedKyc = await Kyc.findOne({
-        user: userId,
-        status: "verified",
-      });
-
-      if (verifiedKyc) {
-        return res.status(409).json({
-          success: false,
-          message: "Your KYC is already verified.",
-          verificationId: verifiedKyc._id,
-          status: verifiedKyc.status,
         });
       }
 
@@ -171,6 +160,40 @@ router.post(
     }
   }
 );
+
+router.get("/my-status", authMiddleware, async (req, res) => {
+  try {
+    const userId = getUserId(req);
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "User authentication required.",
+      });
+    }
+
+    const requests = await Kyc.find({
+      user: userId,
+    })
+      .select(
+        "productId status rejectionReason createdAt reviewedAt"
+      )
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      requests,
+    });
+  } catch (error) {
+    console.error("MY KYC STATUS ERROR:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch your KYC requests.",
+    });
+  }
+});
 
 router.get("/status/:id", authMiddleware, async (req, res) => {
   try {
