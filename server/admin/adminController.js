@@ -17,7 +17,7 @@ const getDashboard = async (req, res) => {
       User.countDocuments({ role: "user" }),
       Booking.countDocuments(),
       KYC.countDocuments({ status: "pending" }),
-      KYC.countDocuments({ status: "approved" }),
+      KYC.countDocuments({ status: { $in: ["approved", "verified"] } }),
       KYC.countDocuments({ status: "rejected" }),
       Booking.find()
         .populate("user", "name email role")
@@ -222,7 +222,7 @@ const deleteUser = async (req, res) => {
 const getKYCRequests = async (req, res) => {
   try {
     const { status } = req.query;
-    const allowedStatuses = ["pending", "approved", "rejected"];
+    const allowedStatuses = ["pending", "approved", "verified", "rejected"];
 
     if (status && !allowedStatuses.includes(status)) {
       return res.status(400).json({
@@ -231,10 +231,17 @@ const getKYCRequests = async (req, res) => {
       });
     }
 
-    const filter = status ? { status } : {};
+    let filter = {};
+
+    if (status === "approved") {
+      filter.status = { $in: ["approved", "verified"] };
+    } else if (status) {
+      filter.status = status;
+    }
 
     const requests = await KYC.find(filter)
-      .select("-drivingLicense -addressProof -selfie")
+      .select("-drivingLicenseUrl -addressProofUrl -selfieUrl")
+      .populate("user", "name email")
       .sort({ createdAt: -1 })
       .lean();
 
@@ -261,7 +268,9 @@ const getKYCById = async (req, res) => {
       });
     }
 
-    const request = await KYC.findById(req.params.id);
+    const request = await KYC.findById(req.params.id)
+      .populate("user", "name email")
+      .lean();
 
     if (!request) {
       return res.status(404).json({
@@ -334,7 +343,7 @@ const reviewKYC = async (req, res) => {
         : "";
 
     request.reviewedAt = new Date();
-    request.reviewedBy = req.user?._id || req.user?.id;
+    request.reviewedBy = req.user?._id || req.user?.id || null;
 
     await request.save();
 

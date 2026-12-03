@@ -50,6 +50,7 @@ const kycSchema = new mongoose.Schema(
       type: String,
       enum: ["pending", "approved", "verified", "rejected"],
       default: "pending",
+      index: true,
     },
     rejectionReason: {
       type: String,
