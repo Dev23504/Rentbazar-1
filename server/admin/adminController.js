@@ -10,8 +10,11 @@ const getDashboard = async (req, res) => {
       totalUsers,
       totalBookings,
       pendingKYC,
-      approvedKYC,
+      verifiedKYC,
       rejectedKYC,
+      confirmedBookings,
+      paidBookings,
+      revenueResult,
       bookings,
     ] = await Promise.all([
       User.countDocuments({ role: "user" }),
@@ -19,23 +22,24 @@ const getDashboard = async (req, res) => {
       KYC.countDocuments({ status: "pending" }),
       KYC.countDocuments({ status: "verified" }),
       KYC.countDocuments({ status: "rejected" }),
+      Booking.countDocuments({ status: "Confirmed" }),
+      Booking.countDocuments({ paymentStatus: "paid" }),
+      Booking.aggregate([
+        { $match: { paymentStatus: "paid" } },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: "$amount" },
+          },
+        },
+      ]),
       Booking.find()
         .populate("user", "name email role")
         .sort({ createdAt: -1 })
         .lean(),
     ]);
 
-    const confirmedBookings = bookings.filter(
-      (b) => b.status === "Confirmed"
-    ).length;
-
-    const paidBookings = bookings.filter(
-      (b) => b.paymentStatus === "paid"
-    ).length;
-
-    const totalRevenue = bookings
-      .filter((b) => b.paymentStatus === "paid")
-      .reduce((sum, b) => sum + Number(b.amount || 0), 0);
+    const totalRevenue = revenueResult[0]?.total || 0;
 
     return res.status(200).json({
       success: true,
@@ -46,13 +50,15 @@ const getDashboard = async (req, res) => {
         paidBookings,
         totalRevenue,
         pendingKYC,
-        approvedKYC,
+        verifiedKYC,
+        approvedKYC: verifiedKYC,
         rejectedKYC,
       },
       bookings,
     });
   } catch (error) {
     console.error("ADMIN DASHBOARD ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Unable to load dashboard",
@@ -74,6 +80,7 @@ const getUsers = async (req, res) => {
     });
   } catch (error) {
     console.error("ADMIN USERS ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Unable to fetch users",
@@ -95,6 +102,7 @@ const getBookings = async (req, res) => {
     });
   } catch (error) {
     console.error("ADMIN BOOKINGS ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Unable to fetch bookings",
@@ -128,6 +136,7 @@ const getBookingById = async (req, res) => {
     });
   } catch (error) {
     console.error("ADMIN BOOKING DETAILS ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Unable to fetch booking",
@@ -159,6 +168,7 @@ const deleteBooking = async (req, res) => {
     });
   } catch (error) {
     console.error("ADMIN DELETE BOOKING ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Unable to delete booking",
@@ -212,6 +222,7 @@ const deleteUser = async (req, res) => {
     });
   } catch (error) {
     console.error("ADMIN DELETE USER ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Unable to delete user",
@@ -252,6 +263,7 @@ const getKYCRequests = async (req, res) => {
     });
   } catch (error) {
     console.error("ADMIN KYC LIST ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Unable to fetch KYC requests",
@@ -285,6 +297,7 @@ const getKYCById = async (req, res) => {
     });
   } catch (error) {
     console.error("ADMIN KYC DETAILS ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Unable to fetch KYC details",
@@ -358,6 +371,7 @@ const reviewKYC = async (req, res) => {
     });
   } catch (error) {
     console.error("ADMIN KYC REVIEW ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Unable to review KYC",
