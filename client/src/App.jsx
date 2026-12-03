@@ -31,6 +31,7 @@ import AdminProducts from "./admin/AdminProducts";
 import AdminUsers from "./admin/AdminUsers";
 import AdminBookings from "./admin/AdminBookings";
 import AdminKYC from "./admin/AdminKYC";
+import AdminMessages from "./admin/AdminMessages";
 
 const getAuthData = () => {
   const token = localStorage.getItem("token");
@@ -75,11 +76,7 @@ function UserGuard({ children }) {
     return <Navigate to="/admin" replace />;
   }
 
-  return (
-    <ProtectedRoute>
-      {children}
-    </ProtectedRoute>
-  );
+  return <ProtectedRoute>{children}</ProtectedRoute>;
 }
 
 function App() {
@@ -269,6 +266,7 @@ function App() {
           <Route path="users" element={<AdminUsers />} />
           <Route path="bookings" element={<AdminBookings />} />
           <Route path="kyc" element={<AdminKYC />} />
+          <Route path="messages" element={<AdminMessages />} />
         </Route>
 
         <Route

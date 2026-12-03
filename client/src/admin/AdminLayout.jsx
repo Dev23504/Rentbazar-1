@@ -6,6 +6,7 @@ import {
   Users,
   CalendarCheck,
   ShieldCheck,
+  MessageSquare,
   LogOut,
   Menu,
   X,
@@ -20,6 +21,7 @@ const links = [
   { to: "/admin/users", label: "Users", icon: Users },
   { to: "/admin/bookings", label: "Bookings", icon: CalendarCheck },
   { to: "/admin/kyc", label: "KYC Verification", icon: ShieldCheck },
+  { to: "/admin/messages", label: "Messages", icon: MessageSquare },
 ];
 
 export default function AdminLayout() {
@@ -90,7 +92,7 @@ export default function AdminLayout() {
         </p>
       </div>
 
-      <nav className="flex-1 space-y-2 p-4">
+      <nav className="flex-1 space-y-2 overflow-y-auto p-4">
         {links.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}

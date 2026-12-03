@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const User = require("../models/User");
 const Booking = require("../models/Booking");
 const KYC = require("../models/Kyc");
+const ContactMessage = require("../models/ContactMessage");
 
 const getDashboard = async (req, res) => {
   try {
@@ -379,6 +380,158 @@ const reviewKYC = async (req, res) => {
   }
 };
 
+const getMessages = async (req, res) => {
+  try {
+    const { status } = req.query;
+    const allowedStatuses = ["new", "read", "replied"];
+
+    if (status && !allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid message status",
+      });
+    }
+
+    const filter = {};
+
+    if (status) {
+      filter.status = status;
+    }
+
+    const messages = await ContactMessage.find(filter)
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      count: messages.length,
+      messages,
+    });
+  } catch (error) {
+    console.error("ADMIN MESSAGES ERROR:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch contact messages",
+    });
+  }
+};
+
+const getMessageById = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid message ID",
+      });
+    }
+
+    const message = await ContactMessage.findById(req.params.id).lean();
+
+    if (!message) {
+      return res.status(404).json({
+        success: false,
+        message: "Contact message not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message,
+    });
+  } catch (error) {
+    console.error("ADMIN MESSAGE DETAILS ERROR:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch contact message",
+    });
+  }
+};
+
+const updateMessageStatus = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid message ID",
+      });
+    }
+
+    const { status } = req.body;
+    const allowedStatuses = ["new", "read", "replied"];
+
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Status must be new, read or replied",
+      });
+    }
+
+    const message = await ContactMessage.findByIdAndUpdate(
+      req.params.id,
+      { $set: { status } },
+      {
+        new: true,
+        runValidators: true,
+      }
+    ).lean();
+
+    if (!message) {
+      return res.status(404).json({
+        success: false,
+        message: "Contact message not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Message status updated successfully",
+      data: message,
+    });
+  } catch (error) {
+    console.error("ADMIN UPDATE MESSAGE STATUS ERROR:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to update message status",
+    });
+  }
+};
+
+const deleteMessage = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid message ID",
+      });
+    }
+
+    const message = await ContactMessage.findByIdAndDelete(req.params.id);
+
+    if (!message) {
+      return res.status(404).json({
+        success: false,
+        message: "Contact message not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Contact message deleted successfully",
+      deletedId: message._id,
+    });
+  } catch (error) {
+    console.error("ADMIN DELETE MESSAGE ERROR:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to delete contact message",
+    });
+  }
+};
+
 module.exports = {
   getDashboard,
   getUsers,
@@ -389,4 +542,8 @@ module.exports = {
   getKYCRequests,
   getKYCById,
   reviewKYC,
+  getMessages,
+  getMessageById,
+  updateMessageStatus,
+  deleteMessage,
 };

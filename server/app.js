@@ -10,6 +10,7 @@ const bookingRoutes = require("./routes/bookingRoutes");
 const kycRoutes = require("./routes/kycRoutes");
 const adminRoutes = require("./admin/adminRoutes");
 const productRoutes = require("./routes/productRoutes");
+const contactRoutes = require("./routes/contactRoutes");
 
 const app = express();
 
@@ -24,6 +25,7 @@ app.use(
       if (!origin || allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
+
       return callback(new Error("Origin not allowed by CORS"));
     },
     credentials: true,
@@ -57,9 +59,11 @@ app.use("/api/bookings", bookingRoutes);
 app.use("/api/kyc", kycRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/products", productRoutes);
+app.use("/api/contact", contactRoutes);
 
 app.use((req, res) => {
   console.warn("API ROUTE NOT FOUND:", req.method, req.originalUrl);
+
   res.status(404).json({
     success: false,
     message: `API route not found: ${req.method} ${req.originalUrl}`,
@@ -104,6 +108,7 @@ async function startServer() {
       console.log(`RentBazar server running on port ${PORT}`);
       console.log("Admin routes mounted at /api/admin");
       console.log("Product routes mounted at /api/products");
+      console.log("Contact routes mounted at /api/contact");
     });
   } catch (error) {
     console.error("Server Startup Error:", error.message);

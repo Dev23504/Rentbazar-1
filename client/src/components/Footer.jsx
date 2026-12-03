@@ -1,115 +1,143 @@
 
 import { Link } from "react-router-dom";
+import {
+  MapPin,
+  Phone,
+  Mail,
+  ArrowUpRight,
+} from "lucide-react";
 
 const Footer = () => {
-  const openAIChat = () => {
-    window.dispatchEvent(new Event("openAIChat"));
-  };
+  const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="bg-slate-900 text-white mt-auto">
-      <div className="max-w-7xl mx-auto px-6 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-10">
+    <footer className="mt-auto bg-slate-950 text-white">
+      <div className="mx-auto max-w-7xl px-6 py-14">
+        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-12">
           <div>
-            <h2 className="text-2xl font-bold text-emerald-400">
-              RentBazar
-            </h2>
+            <Link to="/" className="inline-block">
+              <h2 className="text-3xl font-bold tracking-tight">
+                Rent<span className="text-emerald-400">Bazar</span>
+              </h2>
+            </Link>
 
-            <p className="text-slate-400 mt-4 leading-relaxed">
-              Rent anything you need from trusted owners at affordable prices.
-              Easy, secure and convenient rental experience.
+            <p className="mt-5 max-w-xs text-sm leading-7 text-slate-400">
+              Your trusted platform for renting everyday essentials.
+              Discover quality products, connect with owners and enjoy
+              a simple and convenient rental experience.
             </p>
           </div>
 
           <div>
-            <h3 className="font-semibold text-lg mb-4">Quick Links</h3>
+            <h3 className="mb-5 text-base font-semibold text-white">
+              Quick Links
+            </h3>
 
-            <div className="space-y-3 text-slate-400">
-              <Link
-                to="/"
-                className="block hover:text-emerald-400 transition"
-              >
-                Home
-              </Link>
+            <ul className="space-y-3 text-sm text-slate-400">
+              <li>
+                <Link
+                  to="/"
+                  className="transition-colors hover:text-emerald-400"
+                >
+                  Home
+                </Link>
+              </li>
 
-              <Link
-                to="/rentals"
-                className="block hover:text-emerald-400 transition"
-              >
-                Rentals
-              </Link>
+              <li>
+                <Link
+                  to="/rentals"
+                  className="transition-colors hover:text-emerald-400"
+                >
+                  Explore Rentals
+                </Link>
+              </li>
 
-              <Link
-                to="/about"
-                className="block hover:text-emerald-400 transition"
-              >
-                About
-              </Link>
+              <li>
+                <Link
+                  to="/about"
+                  className="transition-colors hover:text-emerald-400"
+                >
+                  About Us
+                </Link>
+              </li>
 
-              <Link
-                to="/contact"
-                className="block hover:text-emerald-400 transition"
-              >
-                Contact
-              </Link>
-            </div>
+              <li>
+                <Link
+                  to="/contact"
+                  className="transition-colors hover:text-emerald-400"
+                >
+                  Contact Us
+                </Link>
+              </li>
+            </ul>
           </div>
 
           <div>
-            <h3 className="font-semibold text-lg mb-4">Categories</h3>
+            <h3 className="mb-5 text-base font-semibold text-white">
+              Popular Categories
+            </h3>
 
-            <div className="space-y-3 text-slate-400">
-              <p>Cars & Bikes</p>
-              <p>Electronics</p>
-              <p>Gaming</p>
-              <p>Furniture</p>
-              <p>Camping</p>
-            </div>
+            <ul className="space-y-3 text-sm text-slate-400">
+              <li>Cars & Bikes</li>
+              <li>Electronics</li>
+              <li>Gaming Accessories</li>
+              <li>Furniture</li>
+              <li>Tools & Equipment</li>
+            </ul>
           </div>
 
           <div>
-            <h3 className="font-semibold text-lg mb-4">AI Assistant</h3>
+            <h3 className="mb-5 text-base font-semibold text-white">
+              Get in Touch
+            </h3>
 
-            <div className="space-y-3 text-slate-400">
-              <p>Need help finding a rental?</p>
+            <div className="space-y-5 text-sm text-slate-400">
+              <div className="flex items-start gap-3">
+                <MapPin
+                  size={19}
+                  className="mt-0.5 shrink-0 text-emerald-400"
+                />
+                <span>Indore, Madhya Pradesh, India</span>
+              </div>
 
-              <button
-                onClick={openAIChat}
-                className="text-emerald-400 hover:text-emerald-300 transition font-medium"
+              <a
+                href="tel:+919098987675"
+                className="flex items-center gap-3 transition-colors hover:text-emerald-400"
               >
-                🤖 Ask RentBazar AI
-              </button>
+                <Phone
+                  size={18}
+                  className="shrink-0 text-emerald-400"
+                />
+                +91 90989 87675
+              </a>
 
-              <p className="text-sm">
-                Get help with rental products and recommendations.
-              </p>
-            </div>
-          </div>
-
-          <div>
-            <h3 className="font-semibold text-lg mb-4">Contact</h3>
-
-            <div className="space-y-3 text-slate-400">
-              <p>📍 Indore, Madhya Pradesh</p>
-              <p>📞 +91 9876543210</p>
-              <p>✉️ support@rentbazar.com</p>
+              <a
+                href="mailto:devrajsinghsisodiya72@gmail.com"
+                className="flex items-start gap-3 break-all transition-colors hover:text-emerald-400"
+              >
+                <Mail
+                  size={18}
+                  className="mt-0.5 shrink-0 text-emerald-400"
+                />
+                devrajsinghsisodiya72@gmail.com
+              </a>
             </div>
           </div>
         </div>
 
-        <div className="border-t border-slate-700 mt-10 pt-6 flex flex-col md:flex-row justify-between items-center gap-3">
-          <p className="text-slate-500 text-sm">
-            © {new Date().getFullYear()} RentBazar. All rights reserved.
-          </p>
+        <div className="mt-12 border-t border-slate-800 pt-7">
+          <div className="flex flex-col items-center justify-between gap-5 text-center sm:flex-row sm:text-left">
+            <p className="text-sm text-slate-500">
+              © {currentYear} RentBazar. All rights reserved.
+            </p>
 
-          <div className="flex gap-5 text-sm text-slate-400">
-            <span className="hover:text-emerald-400 cursor-pointer">
-              Privacy Policy
-            </span>
-
-            <span className="hover:text-emerald-400 cursor-pointer">
-              Terms & Conditions
-            </span>
+            <Link
+              to="/"
+              className="inline-flex items-center gap-2 text-sm font-medium text-slate-400 transition-colors hover:text-emerald-400"
+            >
+              Explore RentBazar
+              <ArrowUpRight size={16} />
+            </Link>
           </div>
         </div>
       </div>

@@ -1,304 +1,366 @@
-import React, { useState } from "react";
-import { Mail, Phone, MapPin, Clock, Send } from "lucide-react";
+
+import { useState } from "react";
+import {
+  Mail,
+  Phone,
+  MapPin,
+  Clock,
+  Send,
+  CheckCircle,
+  AlertCircle,
+  LoaderCircle,
+} from "lucide-react";
+
+const API = (
+  import.meta.env.VITE_API_URL ||
+  "https://rentbazar-backend-dev.onrender.com"
+).replace(/\/$/, "");
+
+const initialFormData = {
+  name: "",
+  email: "",
+  subject: "",
+  message: "",
+};
 
 const Contact = () => {
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    subject: "",
+  const [formData, setFormData] = useState(initialFormData);
+  const [loading, setLoading] = useState(false);
+  const [feedback, setFeedback] = useState({
+    type: "",
     message: "",
   });
 
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
+    const { name, value } = e.target;
+
+    setFormData((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+
+    if (feedback.message) {
+      setFeedback({ type: "", message: "" });
+    }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
-    console.log("Contact Form:", formData);
+    if (loading) return;
 
-    alert("Your message has been sent successfully!");
+    setLoading(true);
+    setFeedback({ type: "", message: "" });
 
-    setFormData({
-      name: "",
-      email: "",
-      subject: "",
-      message: "",
-    });
+    try {
+      const response = await fetch(`${API}/api/contact`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: formData.name.trim(),
+          email: formData.email.trim().toLowerCase(),
+          subject: formData.subject.trim(),
+          message: formData.message.trim(),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to send your message.");
+      }
+
+      setFeedback({
+        type: "success",
+        message: "Your message has been sent successfully. Our team will get back to you soon.",
+      });
+
+      setFormData(initialFormData);
+    } catch (error) {
+      setFeedback({
+        type: "error",
+        message:
+          error.message ||
+          "Something went wrong. Please try again later.",
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
-  return (
-    <div className="min-h-screen bg-gray-50 overflow-hidden">
+  const contactDetails = [
+    {
+      icon: Mail,
+      title: "Email Us",
+      value: "devrajsinghsisodiya72@gmail.com",
+      href: "mailto:devrajsinghsisodiya72@gmail.com",
+    },
+    {
+      icon: Phone,
+      title: "Call Us",
+      value: "+91 90989 87675",
+      href: "tel:+919098987675",
+    },
+    {
+      icon: MapPin,
+      title: "Our Location",
+      value: "Indore, Madhya Pradesh, India",
+    },
+    {
+      icon: Clock,
+      title: "Working Hours",
+      value: "Monday - Saturday | 9:00 AM - 7:00 PM",
+    },
+  ];
 
-      <section className="bg-green-600 text-white py-16">
-        <div className="max-w-7xl mx-auto px-6 text-center animate-[fadeDown_0.8s_ease-out]">
-          <h1 className="text-4xl md:text-5xl font-bold">
+  return (
+    <div className="min-h-screen overflow-hidden bg-slate-50">
+      <section className="relative overflow-hidden bg-gradient-to-br from-emerald-700 via-green-600 to-teal-600 py-20 text-white">
+        <div className="absolute -right-20 -top-24 h-80 w-80 rounded-full bg-white/10 blur-3xl" />
+        <div className="absolute -bottom-32 -left-20 h-80 w-80 rounded-full bg-emerald-300/10 blur-3xl" />
+
+        <div className="relative mx-auto max-w-7xl px-6 text-center">
+          <span className="inline-flex rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-emerald-50">
+            We're Here to Help
+          </span>
+
+          <h1 className="mt-6 text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl">
             Contact RentBazar
           </h1>
 
-          <p className="mt-4 text-green-100 text-lg max-w-2xl mx-auto animate-[fadeUp_1s_ease-out]">
-            Have a question, need help with a rental, or want to list
-            your product? We are here to help.
+          <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-green-50 sm:text-lg">
+            Have a question or need assistance with a rental?
+            Get in touch with our team. We're always happy to help.
           </p>
         </div>
       </section>
 
-      <section className="max-w-7xl mx-auto px-6 py-16">
+      <section className="mx-auto max-w-7xl px-6 py-16 lg:py-20">
+        <div className="grid items-start gap-12 lg:grid-cols-2 lg:gap-16">
+          <div>
+            <span className="text-sm font-semibold uppercase tracking-widest text-emerald-600">
+              Contact Information
+            </span>
 
-        <div className="grid lg:grid-cols-2 gap-12">
-
-          <div className="animate-[fadeLeft_0.9s_ease-out]">
-
-            <h2 className="text-3xl font-bold text-gray-900">
-              Get in Touch
+            <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+              Let's start a conversation
             </h2>
 
-            <p className="text-gray-600 mt-3 leading-relaxed">
-              Whether you're renting something or listing your own item,
-              our team is ready to help you with any questions.
+            <p className="mt-4 max-w-lg leading-7 text-slate-600">
+              Whether you're looking to rent a product, list your
+              own item, or need support, feel free to contact us.
+              Our team will be happy to assist you.
             </p>
 
-            <div className="space-y-5 mt-8">
+            <div className="mt-9 space-y-4">
+              {contactDetails.map((item) => {
+                const Icon = item.icon;
 
-              <div className="flex items-center gap-5 bg-white p-5 rounded-2xl shadow-sm hover:shadow-xl hover:-translate-y-2 transition-all duration-300 group">
-                <div className="bg-green-100 p-4 rounded-xl group-hover:bg-green-600 transition-all duration-300">
-                  <Mail
-                    className="text-green-600 group-hover:text-white transition"
-                    size={24}
-                  />
-                </div>
+                const content = (
+                  <>
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition group-hover:bg-emerald-600 group-hover:text-white">
+                      <Icon size={22} />
+                    </div>
 
-                <div>
-                  <h3 className="font-semibold text-lg">
-                    Email Us
-                  </h3>
+                    <div className="min-w-0">
+                      <h3 className="font-semibold text-slate-900">
+                        {item.title}
+                      </h3>
 
-                  <p className="text-gray-500">
-                    support@rentbazar.com
-                  </p>
-                </div>
-              </div>
+                      <p className="mt-1 break-words text-sm text-slate-500">
+                        {item.value}
+                      </p>
+                    </div>
+                  </>
+                );
 
-              <div className="flex items-center gap-5 bg-white p-5 rounded-2xl shadow-sm hover:shadow-xl hover:-translate-y-2 transition-all duration-300 group">
-                <div className="bg-green-100 p-4 rounded-xl group-hover:bg-green-600 transition-all duration-300">
-                  <Phone
-                    className="text-green-600 group-hover:text-white transition"
-                    size={24}
-                  />
-                </div>
-
-                <div>
-                  <h3 className="font-semibold text-lg">
-                    Call Us
-                  </h3>
-
-                  <p className="text-gray-500">
-                    +91 98765 43210
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-5 bg-white p-5 rounded-2xl shadow-sm hover:shadow-xl hover:-translate-y-2 transition-all duration-300 group">
-                <div className="bg-green-100 p-4 rounded-xl group-hover:bg-green-600 transition-all duration-300">
-                  <MapPin
-                    className="text-green-600 group-hover:text-white transition"
-                    size={24}
-                  />
-                </div>
-
-                <div>
-                  <h3 className="font-semibold text-lg">
-                    Our Location
-                  </h3>
-
-                  <p className="text-gray-500">
-                    Indore, Madhya Pradesh, India
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-5 bg-white p-5 rounded-2xl shadow-sm hover:shadow-xl hover:-translate-y-2 transition-all duration-300 group">
-                <div className="bg-green-100 p-4 rounded-xl group-hover:bg-green-600 transition-all duration-300">
-                  <Clock
-                    className="text-green-600 group-hover:text-white transition"
-                    size={24}
-                  />
-                </div>
-
-                <div>
-                  <h3 className="font-semibold text-lg">
-                    Working Hours
-                  </h3>
-
-                  <p className="text-gray-500">
-                    Monday - Saturday | 9:00 AM - 7:00 PM
-                  </p>
-                </div>
-              </div>
-
+                return item.href ? (
+                  <a
+                    key={item.title}
+                    href={item.href}
+                    className="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 transition duration-300 hover:-translate-y-1 hover:border-emerald-200 hover:shadow-lg"
+                  >
+                    {content}
+                  </a>
+                ) : (
+                  <div
+                    key={item.title}
+                    className="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 transition duration-300 hover:-translate-y-1 hover:border-emerald-200 hover:shadow-lg"
+                  >
+                    {content}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl shadow-lg p-8 animate-[fadeRight_0.9s_ease-out] hover:shadow-2xl transition-all duration-500">
+          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-200/50 sm:p-9">
+            <div>
+              <span className="text-sm font-semibold uppercase tracking-widest text-emerald-600">
+                Send a Message
+              </span>
 
-            <h2 className="text-2xl font-bold text-gray-900">
-              Send Us a Message
-            </h2>
+              <h2 className="mt-3 text-2xl font-bold text-slate-900 sm:text-3xl">
+                How can we help you?
+              </h2>
 
-            <p className="text-gray-500 mt-2">
-              Fill out the form and we'll get back to you.
-            </p>
+              <p className="mt-2 text-sm leading-6 text-slate-500">
+                Fill in the details below and our team will
+                get back to you.
+              </p>
+            </div>
 
-            <form
-              onSubmit={handleSubmit}
-              className="mt-6 space-y-5"
-            >
-
-              <div className="animate-[fadeUp_0.8s_ease-out]">
-                <label className="block text-sm font-semibold mb-2">
-                  Your Name
+            <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+              <div>
+                <label
+                  htmlFor="name"
+                  className="mb-2 block text-sm font-semibold text-slate-700"
+                >
+                  Full Name
                 </label>
 
                 <input
+                  id="name"
                   type="text"
                   name="name"
                   value={formData.name}
                   onChange={handleChange}
-                  placeholder="Enter your name"
+                  placeholder="Enter your full name"
+                  maxLength={100}
+                  autoComplete="name"
                   required
-                  className="w-full border border-gray-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-300"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
                 />
               </div>
 
-              <div className="animate-[fadeUp_0.9s_ease-out]">
-                <label className="block text-sm font-semibold mb-2">
+              <div>
+                <label
+                  htmlFor="email"
+                  className="mb-2 block text-sm font-semibold text-slate-700"
+                >
                   Email Address
                 </label>
 
                 <input
+                  id="email"
                   type="email"
                   name="email"
                   value={formData.email}
                   onChange={handleChange}
-                  placeholder="Enter your email"
+                  placeholder="Enter your email address"
+                  maxLength={254}
+                  autoComplete="email"
                   required
-                  className="w-full border border-gray-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-300"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
                 />
               </div>
 
-              <div className="animate-[fadeUp_1s_ease-out]">
-                <label className="block text-sm font-semibold mb-2">
+              <div>
+                <label
+                  htmlFor="subject"
+                  className="mb-2 block text-sm font-semibold text-slate-700"
+                >
                   Subject
                 </label>
 
                 <input
+                  id="subject"
                   type="text"
                   name="subject"
                   value={formData.subject}
                   onChange={handleChange}
-                  placeholder="What is this about?"
+                  placeholder="What would you like to discuss?"
+                  maxLength={150}
                   required
-                  className="w-full border border-gray-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-300"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
                 />
               </div>
 
-              <div className="animate-[fadeUp_1.1s_ease-out]">
-                <label className="block text-sm font-semibold mb-2">
-                  Message
+              <div>
+                <label
+                  htmlFor="message"
+                  className="mb-2 block text-sm font-semibold text-slate-700"
+                >
+                  Your Message
                 </label>
 
                 <textarea
+                  id="message"
                   name="message"
                   value={formData.message}
                   onChange={handleChange}
-                  placeholder="Write your message..."
-                  rows="5"
+                  placeholder="Write your message here..."
+                  rows={5}
+                  maxLength={3000}
                   required
-                  className="w-full border border-gray-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-300 resize-none"
+                  className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
                 />
+
+                <p className="mt-1 text-right text-xs text-slate-400">
+                  {formData.message.length}/3000
+                </p>
               </div>
+
+              {feedback.message && (
+                <div
+                  role="alert"
+                  className={`flex items-start gap-3 rounded-xl p-4 text-sm ${
+                    feedback.type === "success"
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-red-50 text-red-700"
+                  }`}
+                >
+                  {feedback.type === "success" ? (
+                    <CheckCircle size={19} className="mt-0.5 shrink-0" />
+                  ) : (
+                    <AlertCircle size={19} className="mt-0.5 shrink-0" />
+                  )}
+
+                  <p>{feedback.message}</p>
+                </div>
+              )}
 
               <button
                 type="submit"
-                className="w-full bg-green-600 hover:bg-green-700 hover:-translate-y-1 active:scale-95 text-white font-semibold py-3 rounded-xl flex items-center justify-center gap-2 transition-all duration-300 shadow-md hover:shadow-lg"
+                disabled={loading}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-4 font-semibold text-white shadow-lg shadow-emerald-600/20 transition duration-300 hover:-translate-y-0.5 hover:bg-emerald-700 hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
               >
-                <Send
-                  size={18}
-                  className="transition-transform duration-300 group-hover:translate-x-1"
-                />
-                Send Message
+                {loading ? (
+                  <>
+                    <LoaderCircle size={19} className="animate-spin" />
+                    Sending Message...
+                  </>
+                ) : (
+                  <>
+                    <Send size={18} />
+                    Send Message
+                  </>
+                )}
               </button>
 
+              <p className="text-center text-xs leading-5 text-slate-400">
+                Your contact details will only be used to respond
+                to your inquiry.
+              </p>
             </form>
           </div>
-
         </div>
       </section>
 
-      <section className="bg-gray-900 text-white py-14 animate-[fadeUp_1s_ease-out]">
-        <div className="max-w-4xl mx-auto text-center px-6">
-
-          <h2 className="text-3xl font-bold">
-            Need something? Rent it on RentBazar.
+      <section className="bg-slate-900 px-6 py-14 text-center text-white">
+        <div className="mx-auto max-w-4xl">
+          <h2 className="text-2xl font-bold sm:text-3xl">
+            Everything you need, all in one place.
           </h2>
 
-          <p className="text-gray-400 mt-3">
-            Find cars, bikes, laptops, cameras, gaming gear and much more.
+          <p className="mt-4 leading-7 text-slate-400">
+            Discover cars, bikes, laptops, cameras, gaming gear
+            and much more with RentBazar.
           </p>
-
         </div>
       </section>
-
-      <style>{`
-        @keyframes fadeDown {
-          from {
-            opacity: 0;
-            transform: translateY(-40px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-
-        @keyframes fadeUp {
-          from {
-            opacity: 0;
-            transform: translateY(40px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-
-        @keyframes fadeLeft {
-          from {
-            opacity: 0;
-            transform: translateX(-60px);
-          }
-          to {
-            opacity: 1;
-            transform: translateX(0);
-          }
-        }
-
-        @keyframes fadeRight {
-          from {
-            opacity: 0;
-            transform: translateX(60px);
-          }
-          to {
-            opacity: 1;
-            transform: translateX(0);
-          }
-        }
-      `}</style>
-
     </div>
   );
 };

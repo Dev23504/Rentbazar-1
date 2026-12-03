@@ -11,6 +11,10 @@ const {
   getKYCRequests,
   getKYCById,
   reviewKYC,
+  getMessages,
+  getMessageById,
+  updateMessageStatus,
+  deleteMessage,
 } = require("./adminController");
 
 const authMiddleware = require("../middleware/authMiddleware");
@@ -32,5 +36,10 @@ router.delete("/bookings/:id", deleteBooking);
 router.get("/kyc", getKYCRequests);
 router.get("/kyc/:id", getKYCById);
 router.patch("/kyc/:id/review", reviewKYC);
+
+router.get("/messages", getMessages);
+router.get("/messages/:id", getMessageById);
+router.patch("/messages/:id/status", updateMessageStatus);
+router.delete("/messages/:id", deleteMessage);
 
 module.exports = router;
