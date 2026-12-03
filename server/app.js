@@ -6,7 +6,7 @@ require("dotenv").config();
 
 const paymentRoutes = require("./routes/paymentRoutes");
 const authRoutes = require("./routes/authRoutes");
-const bookingRoutes = require("./routes/BookingRoutes");
+const bookingRoutes = require("./routes/bookingRoutes");
 const kycRoutes = require("./routes/kycRoutes");
 const adminRoutes = require("./admin/adminRoutes");
 
